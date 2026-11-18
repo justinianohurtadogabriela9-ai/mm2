@@ -1,0 +1,2665 @@
+local function InitMM2Viz()
+		local Players_ = game:GetService("Players")
+		local ReplicatedStorage_ = game:GetService("ReplicatedStorage")
+		game:GetService("InsertService")
+		local localPlayer2 = Players_.LocalPlayer
+
+		pcall(function()
+			if setthreadidentity then
+				setthreadidentity(2)
+			end
+		end)
+
+		if _G.__YisusMM2Viz and _G.__YisusMM2Viz.destroy then
+			pcall(_G.__YisusMM2Viz.destroy)
+		end
+
+		local mM2Viz = { conns = {} }
+		_G.__YisusMM2Viz = mM2Viz
+		local EquipService = require(ReplicatedStorage_:WaitForChild("ClientServices"):WaitForChild("EquipService"))
+		local Sync = require(ReplicatedStorage_:WaitForChild("Database"):WaitForChild("Sync"))
+		local ProfileData = require(ReplicatedStorage_:WaitForChild("Modules"):WaitForChild("ProfileData"))
+		local weapons = Sync.Weapons
+		local inventoryDataChanged = ReplicatedStorage_:WaitForChild("Remotes"):WaitForChild("Inventory"):WaitForChild("InventoryDataChanged")
+
+		local function fn59(arg)
+			local ok, result = pcall(function()
+				return game:HttpGet(arg, true)
+			end)
+
+			if ok and type(result) == "string" and #result > 0 then
+				return result
+			end
+			local request_ = syn and syn.request or request or http_request or http and http.request
+			if not request_ then
+				return nil, tostring(result)
+			end
+			local ok2, result2 = pcall(request_, { Url = arg, Method = "GET" })
+			if ok2 and type(result2) == "table" and type(result2.Body) == "string" and #result2.Body > 0 then
+				return result2.Body
+			end
+			return nil, tostring(ok2 and result2 and result2.StatusCode or result2)
+		end
+
+		local lua = nil
+
+		if isfile and readfile and isfile("Yisus/weapon.lua") then
+			local ok, result = pcall(readfile, "Yisus/weapon.lua")
+
+			if ok and type(result) == "string" and #result > 100000 then
+				lua = result
+			end
+		end
+
+		local flag16 = lua ~= nil
+		local v11 = nil
+
+		if not lua then
+			lua, v11 = fn59("https://raw.githubusercontent.com/carlossano888-create/jesus/refs/heads/main/weapon.lua")
+		end
+
+		if not lua then
+			error("[YisusViz] could not fetch mesh data from " .. "https://raw.githubusercontent.com/carlossano888-create/jesus/refs/heads/main/weapon.lua".."--"..tostring(v11), 0)
+		end
+
+		local chunk, v12 = loadstring(lua .. "\nreturn MESHES_FULL")
+
+		if not chunk and flag16 then
+			lua = fn59("https://raw.githubusercontent.com/carlossano888-create/jesus/refs/heads/main/weapon.lua")
+			chunk = lua and loadstring(lua .. "\nreturn MESHES_FULL")
+			flag16 = false
+			v12 = nil
+		end
+
+		if not chunk then
+			error("[YisusViz] mesh data failed to compile -- " .. tostring(v12), 0)
+		end
+
+		if not flag16 and writefile then
+			pcall(function()
+				if makefolder and isfolder and not isfolder("Yisus") then
+					makefolder("Yisus")
+				end
+
+				writefile("Yisus/weapon.lua", lua)
+			end)
+		end
+
+		local v13 = chunk()
+
+		if type(v13) ~= "table" or next(v13) == nil then
+			error("[YisusViz] fetched file produced no MESHES_FULL table (is the URL the data file?)", 0)
+		end
+
+		local tbl13 = {}
+
+		for k, v14 in pairs(v13) do
+			tbl13[k] = v14
+		end
+
+		local sweetChroma = tbl13.SweetChroma
+
+		if sweetChroma and sweetChroma.Model and not tbl13.Sweet then
+			local fn60 = nil
+
+			fn60 = function(arg)
+				local tbl14 = { Class = arg.Class, Id = arg.Id, Name = arg.Name, Props = arg.Props, Tags = arg.Tags }
+
+				if arg.Children then
+					tbl14.Children = {}
+
+					for _, child in ipairs(arg.Children) do
+						if not (child.Class == "Decal" and child.Name == "Chroma") then
+							tbl14.Children[#tbl14.Children + 1] = fn60(child)
+						end
+					end
+				end
+
+				return tbl14
+			end
+
+			local tbl14 = {}
+			local v14 = pairs
+			local meta = sweetChroma.Meta or {}
+
+			for k, v15 in v14(meta) do
+				tbl14[k] = v15
+			end
+
+			tbl14.Chroma = nil
+			tbl13.Sweet = { Complete = false, Meta = tbl14, Model = fn60(sweetChroma.Model) }
+		end
+
+		local tbl14 = { Godly = true, Ancient = true }
+
+		local function fn60(arg)
+			local str = tostring(arg or "")
+			return str == "" or str:match("^%?+$") ~= nil
+		end
+
+		local tbl15 = {}
+		local n4 = 0
+
+		for k, v14 in pairs(tbl13) do
+			local v15 = weapons[k]
+
+			if type(v15) == "table" and (v15.ItemType == "Knife" or v15.ItemType == "Gun") and tbl14[v15.Rarity] and not fn60(v15.ItemName) then
+				tbl15[k] = v14
+			else
+				n4 += 1
+			end
+		end
+
+		local v14 = tbl15
+		local n5 = 0
+		local n6 = 0
+
+		for _, v15 in pairs(v14) do
+			n5 += 1
+
+			if v15.Model then
+				n6 += 1
+			end
+		end
+
+		local RunService_ = game:GetService("RunService")
+		local CollectionService_ = game:GetService("CollectionService")
+
+		local function fn61(arg)
+			if type(arg) == "string" then
+				return (arg:gsub("^%s+", ""):gsub("%s+$", ""))
+			end
+			return arg
+		end
+
+		local function fn62(arg, arg2, arg3)
+			for k, v15 in pairs(arg2) do
+				if not (arg3 and arg3[k]) then
+					if k == "MeshId" or k == "TextureId" or k == "TextureID" or k == "Texture" then
+						v15 = fn61(v15)
+					end
+
+					pcall(function()
+						arg[k] = v15
+					end)
+				end
+			end
+		end
+
+		local function createPart(arg)
+			local v15 = fn61(arg.MeshId or "")
+			local size = arg.Size or Vector3.one
+			local v16 = nil
+
+			pcall(function()
+				v16 = game:GetService("InsertService"):CreateMeshPartAsync(v15, Enum.CollisionFidelity.Box, Enum.RenderFidelity.Precise)
+			end)
+
+			if v16 then
+				pcall(function()
+					v16.Size = size
+				end)
+
+				return v16
+			end
+
+			local part = Instance.new("Part")
+			part.Size = size
+			local specialMesh = Instance.new("SpecialMesh")
+			specialMesh.MeshType = Enum.MeshType.FileMesh
+
+			pcall(function()
+				specialMesh.MeshId = v15
+			end)
+
+			pcall(function()
+				specialMesh.TextureId = fn61(arg.TextureID or "")
+			end)
+
+			specialMesh.Parent = part
+			return part
+		end
+
+		local tbl16 = {}
+		local color2 = Color3.fromRGB(255, 0, 0)
+		local color3 = Color3.fromRGB(255, 255, 0)
+		local color4 = Color3.fromRGB(0, 255, 0)
+		local color5 = Color3.fromRGB(0, 255, 255)
+		local color6 = Color3.fromRGB(0, 0, 255)
+		local color7 = Color3.fromRGB
+		tbl16[1] = color2
+		tbl16[2] = color3
+		tbl16[3] = color4
+		tbl16[4] = color5
+		tbl16[5] = color6
+
+		do
+			local values = table.pack(color7(255, 0, 255))
+			table.move(values, 1, values.n, 6, tbl16)
+		end
+
+		local function fn63(arg)
+			local n7 = #tbl16
+			local n8 = arg % n7
+			local n9 = math.floor(n8)
+			return tbl16[n9 + 1]:Lerp(tbl16[(n9 + 1) % n7 + 1], n8 - n9)
+		end
+
+		local function fn64(arg, arg2)
+			if arg2.Meta and arg2.Meta.Chroma == true then
+				return true
+			end
+			return arg:sub(-6) == "Chroma"
+		end
+
+		local n7 = 1.8
+		local texture = "rbxassetid://18363392181"
+
+		local function fn65(arg)
+			local tbl17 = {}
+			local tbl18 = {}
+			local tbl19 = {}
+			local tbl20 = {}
+			local flag17 = false
+
+			for _, descendant in ipairs(arg:GetDescendants()) do
+				local attribute = descendant:GetAttribute("MM2Chroma")
+
+				if attribute then
+					if attribute == "part" then
+						tbl17[#tbl17 + 1] = descendant
+						flag17 = true
+					elseif attribute == "decal" and descendant:IsA("Decal") then
+						pcall(function()
+							descendant.Texture = texture
+						end)
+
+						tbl18[#tbl18 + 1] = descendant
+						flag17 = true
+					else
+						flag17 = true
+
+						if attribute == "fire" then
+							tbl19[#tbl19 + 1] = descendant
+						end
+					end
+				end
+			end
+
+			if not flag17 then
+				for _, descendant in ipairs(arg:GetDescendants()) do
+					if descendant:IsA("BasePart") and (descendant.Material == Enum.Material.Neon or descendant.Name:lower():find("light")) then
+						tbl17[#tbl17 + 1] = descendant
+					elseif descendant:IsA("Decal") and descendant.Name:lower():find("chroma") then
+						tbl18[#tbl18 + 1] = descendant
+					elseif descendant:IsA("Fire") then
+						tbl19[#tbl19 + 1] = descendant
+					end
+				end
+
+				if #tbl18 == 0 then
+					tbl19[#tbl19 + 1] = arg
+				end
+			end
+
+			local tbl21 = {}
+
+			for _, v15 in ipairs(tbl19) do
+				if v15:IsA("BasePart") then
+					tbl21[v15] = true
+				end
+			end
+
+			for _, v15 in ipairs(tbl17) do
+				tbl21[v15] = nil
+			end
+
+			for _, descendant in ipairs(arg:GetDescendants()) do
+				if descendant:IsA("SpecialMesh") and descendant.TextureId ~= "" and tbl21[descendant.Parent] then
+					tbl20[#tbl20 + 1] = descendant
+				end
+			end
+
+			if arg:IsA("Part") and tbl21[arg] then
+				local specialMesh = arg:FindFirstChildWhichIsA("SpecialMesh")
+
+				if specialMesh and specialMesh.TextureId ~= "" then
+					tbl20[#tbl20 + 1] = specialMesh
+				end
+			end
+
+			if #tbl17 == 0 and #tbl18 == 0 and #tbl19 == 0 and #tbl20 == 0 then
+				return nil
+			end
+
+			return RunService_.Heartbeat:Connect(function()
+				local now = os.clock()
+				local v15 = fn63(now)
+
+				for _, v16 in ipairs(tbl18) do
+					v16.Color3 = v15
+				end
+
+				for _, v16 in ipairs(tbl20) do
+					v16.VertexColor = Vector3.new(v15.R, v15.G, v15.B)
+				end
+
+				for _, v16 in ipairs(tbl19) do
+					if v16:IsA("Fire") then
+						v16.Color = v15
+					elseif v16:IsA("BasePart") then
+						v16.Color = v15
+					end
+				end
+
+				local n8 = math.floor(now * n7)
+
+				for i, v16 in ipairs(tbl17) do
+					v16.Color = tbl16[(n8 + i - 1) % #tbl16 + 1]
+				end
+			end)
+		end
+
+		local tbl17 = {
+			WeldConstraint = true,
+			Weld = true,
+			Motor6D = true,
+			RigidConstraint = true,
+			Bone = true,
+			Snap = true,
+			ManualWeld = true,
+			Rotate = true,
+			RotateP = true,
+			RotateV = true,
+		}
+
+		local function fn66(arg, arg2)
+			if not (arg and arg2.Tags) then
+				return
+			end
+
+			for _, tag in ipairs(arg2.Tags) do
+				local str = tag == "ChromaPart" and "part" or tag == "ChromaDecal" and "decal"
+				local str2
+
+				if str then
+					str2 = str
+				else
+					str2 = tag == "ChromaFire" and "fire"
+				end
+
+				str2 = str2 or nil
+
+				if str2 then
+					pcall(function()
+						arg:SetAttribute("MM2Chroma", str2)
+					end)
+				end
+			end
+		end
+
+		local function fn67(arg)
+			local class = arg.Class
+			if tbl17[class] then
+				return nil
+			end
+			local v15
+
+			if class == "MeshPart" then
+				v15 = createPart(arg.Props)
+				fn62(v15, arg.Props, { MeshId = true, Size = true, RelCF = true, CanCollide = true })
+			else
+				local ok, result = pcall(Instance.new, class)
+				if not ok or not result then
+					return nil
+				end
+				v15 = result
+				fn62(v15, arg.Props, { RelCF = true })
+			end
+
+			if arg.Name then
+				pcall(function()
+					v15.Name = arg.Name
+				end)
+			end
+
+			fn66(v15, arg)
+			return v15
+		end
+
+		local fn68 = nil
+
+		fn68 = function(arg, parent, parent2, arg2, arg3, arg4)
+			local v15 = ipairs
+			local children = arg.Children or {}
+
+			for _, child in v15(children) do
+				local v16 = fn67(child)
+
+				if v16 then
+					arg2[child.Id] = v16
+
+					if v16:IsA("BasePart") then
+						v16.Anchored = false
+						v16.CanCollide = false
+						v16.CanQuery = false
+						v16.CanTouch = false
+						v16.Massless = true
+						arg3[#arg3 + 1] = { inst = v16, relcf = child.Props.RelCF }
+						v16.Parent = parent2
+						fn68(child, v16, parent2, arg2, arg3, arg4)
+					elseif v16:IsA("Attachment") then
+						if child.Props.RelCF then
+							pcall(function()
+								v16.CFrame = child.Props.RelCF
+							end)
+						end
+
+						v16.Parent = parent2
+						fn68(child, v16, parent2, arg2, arg3, arg4)
+					elseif v16:IsA("Beam") or v16:IsA("Trail") then
+						v16.Parent = parent
+						arg4[#arg4 + 1] = { inst = v16, a0 = child.Att0, a1 = child.Att1 }
+						fn68(child, v16, parent2, arg2, arg3, arg4)
+					else
+						v16.Parent = parent
+						fn68(child, v16, parent2, arg2, arg3, arg4)
+					end
+				else
+					fn68(child, parent, parent2, arg2, arg3, arg4)
+				end
+			end
+		end
+
+		local function fn69(arg)
+			local model = arg.Model
+			if not model then
+				return nil
+			end
+			local part
+
+			if model.Class == "MeshPart" then
+				part = createPart(model.Props)
+				fn62(part, model.Props, { MeshId = true, Size = true, RelCF = true, CanCollide = true })
+			else
+				part = Instance.new("Part")
+				fn62(part, model.Props, { RelCF = true, CanCollide = true })
+			end
+
+			if model.Name then
+				pcall(function()
+					part.Name = model.Name
+				end)
+			end
+
+			fn66(part, model)
+			part.Anchored = false
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.Massless = true
+			local tbl18 = { [model.Id] = part }
+			local tbl19 = {}
+			local tbl20 = {}
+			fn68(model, part, part, tbl18, tbl19, tbl20)
+
+			for _, v15 in ipairs(tbl20) do
+				if v15.a0 and tbl18[v15.a0] then
+					pcall(function()
+						v15.inst.Attachment0 = tbl18[v15.a0]
+					end)
+				end
+
+				if v15.a1 and tbl18[v15.a1] then
+					pcall(function()
+						v15.inst.Attachment1 = tbl18[v15.a1]
+					end)
+				end
+			end
+
+			return { root = part, parts = tbl19 }
+		end
+
+		local function fn70(arg, cFrame)
+			local root = arg.root
+
+			pcall(function()
+				root.CFrame = cFrame
+			end)
+
+			for _, part in ipairs(arg.parts) do
+				if part.relcf then
+					pcall(function()
+						part.inst.CFrame = cFrame * part.relcf
+					end)
+				end
+
+				local weldConstraint = Instance.new("WeldConstraint")
+				weldConstraint.Part0 = part.inst
+				weldConstraint.Part1 = root
+				weldConstraint.Parent = part.inst
+			end
+
+			return root
+		end
+
+		local tbl18 = {
+			ParticleEmitter = true,
+			Fire = true,
+			Smoke = true,
+			Sparkles = true,
+			PointLight = true,
+			SpotLight = true,
+			SurfaceLight = true,
+		}
+
+		local function fn71(arg)
+			local v15 = nil
+			local tbl19 = {}
+			local tbl20 = {}
+			local tbl21 = {}
+			local v16 = ipairs
+			local display = arg.Display or {}
+
+			for _, v17 in v16(display) do
+				if v17.Path == "(root)" then
+					v15 = v17
+				elseif v17.Class == "SpecialMesh" then
+					tbl19[#tbl19 + 1] = v17
+				elseif v17.Class == "Decal" or v17.Class == "Texture" then
+					tbl20[#tbl20 + 1] = v17
+				elseif tbl18[v17.Class] then
+					tbl21[#tbl21 + 1] = v17
+				end
+			end
+
+			if not v15 then
+				return nil
+			end
+			local part
+
+			if v15.Class == "MeshPart" then
+				part = createPart(v15.Props)
+				fn62(part, v15.Props, { MeshId = true, Size = true, CanCollide = true })
+			else
+				part = Instance.new("Part")
+				part.Size = v15.Props.Size or Vector3.one
+				fn62(part, v15.Props, { Size = true, CanCollide = true })
+
+				for _, v17 in ipairs(tbl19) do
+					local specialMesh = Instance.new("SpecialMesh")
+					specialMesh.MeshType = Enum.MeshType.FileMesh
+					fn62(specialMesh, v17.Props)
+					specialMesh.Parent = part
+				end
+			end
+
+			part.Anchored = false
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.Massless = true
+
+			if v15.Name then
+				pcall(function()
+					part.Name = v15.Name
+				end)
+			end
+
+			for _, v17 in ipairs(tbl20) do
+				local decal = Instance.new("Decal")
+				fn62(decal, v17.Props)
+
+				if v17.Name then
+					pcall(function()
+						decal.Name = v17.Name
+					end)
+				end
+
+				decal.Parent = part
+			end
+
+			for _, v17 in ipairs(tbl21) do
+				local ok, result = pcall(Instance.new, v17.Class)
+
+				if ok and result then
+					fn62(result, v17.Props)
+
+					if v17.Name then
+						pcall(function()
+							result.Name = v17.Name
+						end)
+					end
+
+					result.Parent = part
+				end
+			end
+
+			return { root = part, parts = {} }
+		end
+
+		local function fn72(arg)
+			if arg.Model then
+				return fn69(arg)
+			end
+
+			if arg.Display then
+				return fn71(arg)
+			end
+			return nil
+		end
+
+		local function fn73(arg)
+			if arg.Model then
+				local model = arg.Model
+				if model.Class == "MeshPart" then
+					return fn61(model.Props.MeshId or "")
+				end
+				local v15 = ipairs
+				local children = model.Children or {}
+
+				for _, child in v15(children) do
+					if child.Class == "SpecialMesh" then
+						return fn61(child.Props.MeshId or "")
+					end
+				end
+
+				return ""
+			end
+
+			local v15 = ipairs
+			local display = arg.Display or {}
+
+			for _, v16 in v15(display) do
+				if v16.Path == "(root)" and v16.Class == "MeshPart" then
+					return fn61(v16.Props.MeshId or "")
+				end
+
+				if v16.Class == "SpecialMesh" then
+					return fn61(v16.Props.MeshId or "")
+				end
+			end
+
+			return ""
+		end
+
+		local function fn74(arg)
+			if not arg then
+				return ""
+			end
+
+			if arg:IsA("MeshPart") then
+				return fn61(arg.MeshId or "")
+			end
+			local specialMesh = arg:FindFirstChildWhichIsA("SpecialMesh", true)
+
+			if specialMesh then
+				specialMesh = fn61(specialMesh.MeshId or "")
+			end
+
+			return specialMesh or ""
+		end
+
+		local cframe = CFrame.identity
+		local fn75 = nil
+
+		fn75 = function(arg)
+			local v15 = ipairs
+			local children = arg.Children or {}
+
+			for _, child in v15(children) do
+				if child.Class == "Attachment" and child.Name == "CustomAttachment" and child.Props and child.Props.RelCF then
+					return child.Props.RelCF
+				end
+				local v16 = fn75(child)
+				if v16 then
+					return v16
+				end
+			end
+
+			return nil
+		end
+
+		local function fn76(arg)
+			if arg.Model then
+				return arg.Model.Props and arg.Model.Props.Size
+			end
+			local v15 = ipairs
+			local display = arg.Display or {}
+
+			for _, v16 in v15(display) do
+				if v16.Path == "(root)" then
+					return v16.Props and v16.Props.Size
+				end
+			end
+
+			return nil
+		end
+
+		local function fn77(arg)
+			if not arg then
+				return nil
+			end
+			local tbl19 = { { arg.X, "X" }, { arg.Y, "Y" }, { arg.Z, "Z" } }
+
+			table.sort(tbl19, function(arg2, arg3)
+				return arg2[1] > arg3[1]
+			end)
+
+			return tbl19[1][2] .. tbl19[2][2] .. tbl19[3][2]
+		end
+
+		local tbl19 = {
+			Gun_ZYX = CFrame.new(0.12991, -3e-05, 0.075, 1, 0, 0, 0, 0.70713, 0.70708, 0, -0.70708, 0.70713),
+			Gun_ZXY = CFrame.new(0.12991, 0, 0.07501, 2e-05, -0.5, -0.86603, 1, -4e-05, 5e-05, -6e-05, -0.86603, 0.5),
+			Gun_XYZ = CFrame.new(-0.22989, 0.09821, 0.1, 1e-05, 0.98481, -0.17362, -1e-05, 0.17362, 0.98481, 1, -1e-05, 1e-05),
+			Knife_YXZ = CFrame.new(0, 0, 0, -0.0446, -0.00031, -0.99901, 0.03549, 0.99937, -0.00189, 0.99837, -0.03553, -0.04456),
+			Knife_ZYX = CFrame.new(0.00151, -0.12701, -0.15448, -0.99867, 0.03727, 0.03568, -0.04098, -0.15276, -0.98741, -0.03135, -0.98756, 0.15409),
+			Knife_ZXY = CFrame.new(0.00151, -0.12701, -0.15448, -0.99867, 0.03727, 0.03568, -0.04098, -0.15276, -0.98741, -0.03135, -0.98756, 0.15409),
+		}
+
+		local mM2VizLearned = _G.__YisusMM2VizLearned or {}
+		_G.__YisusMM2VizLearned = mM2VizLearned
+		local mM2VizOverride = _G.__YisusMM2VizOverride or {}
+		_G.__YisusMM2VizOverride = mM2VizOverride
+		local mM2VizOverrideGrip = _G.__YisusMM2VizOverrideGrip or {}
+		_G.__YisusMM2VizOverrideGrip = mM2VizOverrideGrip
+
+		local function fn78(arg)
+			if not arg then
+				return nil
+			end
+			return arg:FindFirstChild("CustomAttachment") or arg:FindFirstChildWhichIsA("Attachment")
+		end
+
+		local function fn79(arg)
+			local v15 = fn74(arg)
+			local v16 = fn78(arg)
+
+			if v15 ~= "" and v16 then
+				mM2VizLearned[v15] = v16.CFrame
+			end
+		end
+
+		local function fn80(arg, arg2, arg3)
+			if mM2VizOverride[arg] then
+				return mM2VizOverride[arg]
+			end
+
+			if arg2.Model then
+				return fn75(arg2.Model) or cframe
+			end
+			local v15 = fn73(arg2)
+			if v15 ~= "" and mM2VizLearned[v15] then
+				return mM2VizLearned[v15]
+			end
+			local v16 = fn77(fn76(arg2))
+			return v16 and tbl19[(arg2.Meta and arg2.Meta.ItemType or arg3) .. "_" .. v16] or cframe
+		end
+
+		local function fn81(arg, arg2)
+			local v15 = fn78(arg)
+			return arg.CFrame * (v15 and v15.CFrame or cframe) * arg2:Inverse()
+		end
+
+		local function fn82(arg, arg2)
+			if arg2:IsA("BasePart") or arg2:IsA("Decal") then
+				arg[#arg + 1] = { inst = arg2, prop = "Transparency", val = arg2.Transparency }
+
+				pcall(function()
+					arg2.Transparency = 1
+				end)
+			elseif arg2:IsA("ParticleEmitter") or arg2:IsA("Trail") or arg2:IsA("Beam") or arg2:IsA("Fire") or arg2:IsA("Smoke") or arg2:IsA("Sparkles") then
+				arg[#arg + 1] = { inst = arg2, prop = "Enabled", val = arg2.Enabled }
+
+				pcall(function()
+					arg2.Enabled = false
+				end)
+			end
+		end
+
+		local function fn83(arg)
+			for _, v15 in ipairs(arg) do
+				pcall(function()
+					v15.inst[v15.prop] = v15.val
+				end)
+			end
+		end
+
+		local function fn84(arg)
+			local tbl20 = {}
+
+			for _, v15 in ipairs(arg) do
+				local inst = v15.inst
+				local prop = v15.prop
+
+				tbl20[#tbl20 + 1] = inst:GetPropertyChangedSignal(prop):Connect(function()
+					if prop == "Enabled" then
+						if inst.Enabled then
+							inst.Enabled = false
+						end
+					elseif inst.Transparency ~= 1 then
+						inst.Transparency = 1
+					end
+				end)
+			end
+
+			return tbl20
+		end
+
+		local function fn85(arg)
+			local v15 = ipairs
+			local tbl20 = arg or {}
+
+			for _, v16 in v15(tbl20) do
+				pcall(function()
+					v16:Disconnect()
+				end)
+			end
+		end
+
+		local function fn86()
+			return localPlayer2.Character
+		end
+
+		local function fn87(arg)
+			local v15 = fn86()
+			if not v15 then
+				return nil
+			end
+			local v16 = v15:FindFirstChild("DisplayRef" .. arg)
+			return v16 and v16.Value or nil
+		end
+
+		local function fn88(arg, arg2)
+			local n8 = os.clock() + (arg2 or 1)
+
+			while os.clock() < n8 do
+				local v15 = fn87(arg)
+				if v15 then
+					return v15
+				end
+				task.wait(0.05)
+			end
+
+			return fn87(arg)
+		end
+
+		local tbl20 = {}
+		local tbl21 = {}
+		local tbl22 = {}
+		local fn89 = nil
+
+		local function fn90(arg, arg2)
+			local weaponDisplays = workspace:FindFirstChild("WeaponDisplays")
+			if not weaponDisplays then
+				return
+			end
+
+			for _, child in ipairs(weaponDisplays:GetChildren()) do
+				if child ~= arg2 and child:GetAttribute("MM2VizSlot") == arg then
+					pcall(function()
+						child:Destroy()
+					end)
+				end
+			end
+		end
+
+		local function fn91(arg)
+			fn90(arg)
+			local v15 = tbl20[arg]
+			if not v15 then
+				return
+			end
+
+			if v15.chroma then
+				pcall(function()
+					v15.chroma:Disconnect()
+				end)
+			end
+
+			if v15.overlay then
+				pcall(function()
+					v15.overlay:Destroy()
+				end)
+			end
+
+			fn83(v15.hidden)
+			tbl20[arg] = nil
+		end
+
+		local function fn92(arg, arg2)
+			if tbl20[arg] and tbl21[arg] == arg2 and arg2 ~= nil then
+				return
+			end
+			tbl22[arg] = (tbl22[arg] or 0) + 1
+			local v15 = tbl22[arg]
+			fn91(arg)
+			local v16 = arg2 and v14[arg2]
+			if not v16 then
+				tbl21[arg] = arg2
+				return
+			end
+			tbl21[arg] = arg2
+			local v17 = fn87(arg) or fn88(arg, 1.5)
+			if tbl22[arg] ~= v15 then
+				return
+			end
+
+			if not v17 then
+				if fn89 then
+					fn89("No " .. arg .. " shown — equip a normal " .. arg .. " first.", Color3.fromRGB(240, 200, 120))
+				end
+
+				return
+			end
+
+			fn79(v17)
+			if fn74(v17) == fn73(v16) and fn74(v17) ~= "" then
+				return
+			end
+			local v18 = fn80(arg2, v16, arg)
+			local tbl23 = {}
+			fn82(tbl23, v17)
+
+			for _, descendant in ipairs(v17:GetDescendants()) do
+				fn82(tbl23, descendant)
+			end
+
+			local v19 = fn72(v16)
+
+			if not v19 or not v19.root or tbl22[arg] ~= v15 or not v17.Parent then
+				fn83(tbl23)
+
+				if v19 and v19.root then
+					v19.root:Destroy()
+				end
+
+				return
+			end
+
+			fn70(v19, fn81(v17, v18))
+			local root = v19.root
+			root:SetAttribute("MM2VizOverlay", true)
+			root:SetAttribute("MM2VizSlot", arg)
+			root.Parent = v17.Parent or v17
+			local weldConstraint = Instance.new("WeldConstraint")
+			weldConstraint.Part0 = root
+			weldConstraint.Part1 = v17
+			weldConstraint.Parent = root
+			local v20 = fn64(arg2, v16) and fn65(root) or nil
+			fn90(arg, root)
+			tbl20[arg] = { overlay = root, hidden = tbl23, chroma = v20 }
+
+			if fn89 then
+				fn89("Showing: " .. arg2 .. " (" .. arg .. ")", Color3.fromRGB(150, 230, 170))
+			end
+		end
+
+		local tbl23 = { X = Vector3.new(1, 0, 0), Y = Vector3.new(0, 1, 0), Z = Vector3.new(0, 0, 1) }
+
+		local function fn93(arg)
+			local tbl24 = { { arg.X, "X" }, { arg.Y, "Y" }, { arg.Z, "Z" } }
+
+			table.sort(tbl24, function(arg2, arg3)
+				return arg2[1] > arg3[1]
+			end)
+
+			return tbl24[1][2], tbl24[2][2], tbl24[3][2]
+		end
+
+		local tbl24 = {
+			Gun = { Vector3.new(0, 0, 1), Vector3.new(0, 1, 0), Vector3.new(-1, 0, 0) },
+			Knife = { Vector3.new(0, 1, 0), Vector3.new(0, 0, 1), Vector3.new(1, 0, 0) },
+		}
+
+		local tbl25 = {
+			Harvester = CFrame.Angles(0, 0, -1.5707963267948966),
+			Icepiercer = CFrame.Angles(0, 0, -1.5707963267948966),
+		}
+
+		local tbl26 = { Sweet = true, SweetChroma = true }
+		local tbl27 = { Harvester = 0.5, Icepiercer = 0.5 }
+
+		local function fn94(arg, arg2, arg3, arg4)
+			if arg2 and tbl26[arg2] then
+				return cframe
+			end
+			local v15 = fn76(arg3)
+			local v16 = tbl24[arg4]
+			if not (v15 and v16) then
+				return cframe
+			end
+			local v17, v18, v19 = fn93(v15)
+			local tbl28 = { [v17] = v16[1], [v18] = v16[2], [v19] = v16[3] }
+
+			if tbl23[v17]:Cross(tbl23[v18]):Dot(tbl23[v19]) < 0 then
+				tbl28[v19] = -tbl28[v19]
+			end
+
+			local x = tbl28.X
+			local y = tbl28.Y
+			local z = tbl28.Z
+			local n8 = arg.Grip.Rotation * CFrame.fromMatrix(Vector3.new(), x, y, z)
+			local v20 = arg2 and tbl25[arg2]
+
+			if v20 then
+				n8 *= v20
+			end
+
+			arg2 = arg2 and tbl27[arg2]
+
+			if arg2 then
+				n8 *= CFrame.new(tbl23[v17] * arg2)
+			end
+
+			return n8
+		end
+
+		local function fn95(arg, arg2)
+			local v15 = fn76(arg2)
+			if not v15 then
+				return cframe
+			end
+			local v16, v17, v18 = fn93(v15)
+			local v19, v20, v21 = fn93(arg)
+			local tbl28 = { [v16] = tbl23[v19], [v17] = tbl23[v20], [v18] = tbl23[v21] }
+
+			if tbl23[v16]:Cross(tbl23[v17]):Dot(tbl23[v18]) ~= tbl23[v19]:Cross(tbl23[v20]):Dot(tbl23[v21]) then
+				tbl28[v18] = -tbl28[v18]
+			end
+
+			local x = tbl28.X
+			local y = tbl28.Y
+			local z = tbl28.Z
+			return CFrame.fromMatrix(Vector3.new(), x, y, z)
+		end
+
+		local function fn96(arg)
+			if not arg then
+				return nil
+			end
+			return arg:match("^(.-)Chroma$") or arg:match("^Chroma(.+)$")
+		end
+
+		local function fn97(arg, arg2)
+			local v15 = fn96(arg)
+			local meta = (v15 and v14[v15] and v14[v15].Meta) or (arg2 and arg2.Meta) or (v14[arg] and v14[arg].Meta)
+			if not meta then
+				return nil
+			end
+			local function norm(img, itemId)
+				if type(img) == "string" and img ~= "" then
+					local id = img:match("assetId=(%d+)") or img:match("rbxthumb://type=Asset&w=%d+&h=%d+&id=(%d+)") or img:match("rbxassetid://(%d+)") or img:match("[?&]id=(%d+)")
+					if id then return ("rbxthumb://type=Asset&w=150&h=150&id=%s"):format(id) end
+					if img:find("rbxthumb", 1, true) or img:find("rbxassetid", 1, true) then return img end
+				end
+				if itemId and tonumber(itemId) then
+					return ("rbxthumb://type=Asset&w=150&h=150&id=%d"):format(tonumber(itemId))
+				end
+				return nil
+			end
+			return norm(meta.Image, meta.ItemID) or (meta.ItemID and ("rbxthumb://type=Asset&w=150&h=150&id=%d"):format(tonumber(meta.ItemID))) or meta.Image
+		end
+
+		local obj = setmetatable({}, { __mode = "k" })
+
+		local function fn98(arg)
+			local v15 = obj[arg]
+			if v15 and v15.Parent then
+				return v15
+			end
+			local playerGui = localPlayer2:FindFirstChild("PlayerGui")
+			playerGui = playerGui and playerGui:FindFirstChild("BackpackUI")
+			playerGui = playerGui and playerGui:FindFirstChild("BackpackFrame")
+			if not playerGui then
+				return nil
+			end
+
+			for _, child in ipairs(playerGui:GetChildren()) do
+				local container = child:IsA("GuiObject") and child:FindFirstChild("Container")
+				local nameLabel = container and container:FindFirstChild("NameLabel")
+
+				if nameLabel and container:FindFirstChild("ToolIcon") then
+					local name = child.Name
+					local text = nameLabel.Text
+					child.Name = name .. " "
+					task.wait()
+					local text2 = nameLabel.Text
+					child.Name = name
+					task.wait()
+					nameLabel.Text = text
+					if text2 == arg.Name then
+						obj[arg] = container
+						return container
+					end
+				end
+			end
+
+			return nil
+		end
+
+		local function fn99(arg, image)
+			task.spawn(function()
+				local v15 = fn98(arg)
+				if not v15 then
+					return
+				end
+				local toolIcon = v15:FindFirstChild("ToolIcon")
+
+				if toolIcon then
+					toolIcon.Image = image
+				end
+
+				local nameLabel = v15:FindFirstChild("NameLabel")
+
+				if nameLabel then
+					nameLabel.Text = image == "" and arg.Name or ""
+				end
+			end)
+		end
+
+		local function fn100(arg, textureId)
+			if not textureId or textureId == "" then
+				return nil
+			end
+			local textureId2 = arg.TextureId
+			arg.TextureId = textureId
+			fn99(arg, textureId)
+			return textureId2
+		end
+
+		local function fn101(arg, textureId)
+			if not textureId then
+				return
+			end
+
+			pcall(function()
+				arg.TextureId = textureId
+			end)
+
+			fn99(arg, textureId)
+		end
+
+		local tbl28 = {
+			Harvester = "rbxassetid://7808472682",
+			Icepiercer = "rbxassetid://7808472682",
+			Raygun = "rbxassetid://92066070356304",
+			RaygunChroma = "rbxassetid://92066070356304",
+			Snowcannon = "rbxassetid://136161856273464",
+			SnowcannonChroma = "rbxassetid://136161856273464",
+			Gingerscope = "rbxassetid://74240492893421",
+		}
+
+		local mM2VizSounds = _G.__YisusMM2VizSounds or {}
+		_G.__YisusMM2VizSounds = mM2VizSounds
+
+		local function fn102()
+			for _, player in ipairs(Players_:GetPlayers()) do
+				for _, v15 in ipairs({ player.Character, player:FindFirstChild("Backpack") }) do
+					local v16 = ipairs
+					v15 = v15 and v15:GetChildren() or {}
+
+					for _, v17 in v16(v15) do
+						local attribute = v17:IsA("Tool") and v17:GetAttribute("ItemID")
+						local handle = attribute and v17:FindFirstChild("Handle")
+						handle = handle and handle:FindFirstChild("AltSound")
+
+						if handle and handle:IsA("Sound") and handle.SoundId ~= "" and mM2VizSounds[attribute] ~= handle.SoundId then
+							mM2VizSounds[attribute] = handle.SoundId
+							print(("learned shot sound -- SHOT_SOUND[%q] = %q"):format(attribute, handle.SoundId))
+						end
+					end
+				end
+			end
+		end
+
+		local function fn103(arg, arg2)
+			local v15 = tbl28[arg2] or mM2VizSounds[arg2]
+			local handle = v15 and arg:FindFirstChild("Handle")
+			handle = handle and handle:FindFirstChild("Gunshot")
+			if not (handle and handle:IsA("Sound")) then
+				return nil
+			end
+			local soundId = handle.SoundId
+			handle.SoundId = v15
+			return { sound = handle, old = soundId }
+		end
+
+		local function fn104(arg)
+			if arg and arg.sound then
+				pcall(function()
+					arg.sound.SoundId = arg.old
+				end)
+			end
+		end
+
+		local tbl29 = {}
+
+		local function fn105(arg)
+			if arg:IsDescendantOf(localPlayer2) then
+				return true
+			end
+			local v15 = fn86()
+			return v15 ~= nil and arg:IsDescendantOf(v15)
+		end
+
+		local function fn106(arg, arg2)
+			if tbl29[arg] then
+				return
+			end
+			local handle = arg:FindFirstChild("Handle") or arg:WaitForChild("Handle", 5)
+			if not handle then
+				return
+			end
+			local v15 = ProfileData.Weapons.Equipped[arg2]
+			local v16 = v15 and v14[v15]
+			if not v16 then
+				return
+			end
+			fn79(handle)
+			local v17 = fn72(v16)
+			if not v17 or not v17.root then
+				return
+			end
+			local tbl30 = {}
+			fn82(tbl30, handle)
+
+			for _, descendant in ipairs(handle:GetDescendants()) do
+				fn82(tbl30, descendant)
+			end
+
+			fn70(v17, handle.CFrame * (mM2VizOverrideGrip[v15] or fn94(arg, v15, v16, arg2)))
+			local root = v17.root
+			root.Parent = handle
+			local weldConstraint = Instance.new("WeldConstraint")
+			weldConstraint.Part0 = root
+			weldConstraint.Part1 = handle
+			weldConstraint.Parent = root
+			local v18 = fn64(v15, v16) and fn65(root) or nil
+			root:SetAttribute("MM2VizOverlay", true)
+
+			tbl29[arg] = {
+				overlay = root,
+				hidden = tbl30,
+				chroma = v18,
+				icon = fn100(arg, fn97(v15, v16)),
+				skin = v15,
+				guards = fn84(tbl30),
+				shot = fn103(arg, v15),
+			}
+		end
+
+		local function fn107(arg)
+			local tbl30 = {}
+			local v15 = ipairs
+			local v16 = CollectionService_
+			local getTagged = v16.GetTagged
+			local str = arg == "Gun" and "Weapon_Gun" or "Weapon_Knife"
+
+			for _, v17 in v15(getTagged(v16, str)) do
+				if fn105(v17) then
+					tbl30[#tbl30 + 1] = v17
+				end
+			end
+
+			return tbl30
+		end
+
+		local function fn108(arg)
+			local v15 = tbl29[arg]
+			if not v15 then
+				return
+			end
+
+			if v15.chroma then
+				pcall(function()
+					v15.chroma:Disconnect()
+				end)
+			end
+
+			if v15.overlay then
+				pcall(function()
+					v15.overlay:Destroy()
+				end)
+			end
+
+			pcall(fn101, arg, v15.icon)
+			fn104(v15.shot)
+			fn85(v15.guards)
+			fn83(v15.hidden)
+			tbl29[arg] = nil
+		end
+
+		local mM2VizBaseline = _G.__YisusMM2VizBaseline
+
+		if not mM2VizBaseline then
+			mM2VizBaseline = {}
+
+			for k, v15 in pairs(ProfileData.Weapons.Owned) do
+				mM2VizBaseline[k] = v15
+			end
+
+			_G.__YisusMM2VizBaseline = mM2VizBaseline
+		end
+
+		local mM2VizBaselineEq = _G.__YisusMM2VizBaselineEq
+
+		if not mM2VizBaselineEq then
+			mM2VizBaselineEq = { Knife = ProfileData.Weapons.Equipped.Knife, Gun = ProfileData.Weapons.Equipped.Gun }
+			_G.__YisusMM2VizBaselineEq = mM2VizBaselineEq
+		end
+
+		local function spawn(arg, arg2)
+			local n8 = arg2 or 1
+			local owned = ProfileData.Weapons.Owned
+			owned[arg] = (owned[arg] or 0) + n8
+
+			pcall(function()
+				inventoryDataChanged:Fire("Weapons", arg, owned[arg])
+			end)
+		end
+
+		local function despawnAll()
+			local owned = ProfileData.Weapons.Owned
+			local n8 = 0
+
+			for k in pairs(v14) do
+				local v15 = mM2VizBaseline[k]
+
+				if owned[k] ~= v15 then
+					owned[k] = v15
+
+					pcall(function()
+						inventoryDataChanged:Fire("Weapons", k, owned[k] or 0)
+					end)
+
+					n8 += 1
+				end
+			end
+
+			for _, v15 in ipairs({ "Knife", "Gun" }) do
+				local v16 = ProfileData.Weapons.Equipped[v15]
+
+				if v16 and owned[v16] == nil then
+					local str = mM2VizBaselineEq[v15]
+
+					if not (str and owned[str]) then
+						str = nil
+
+						for k in pairs(owned) do
+							local v17 = weapons[k]
+							if type(v17) == "table" and v17.ItemType == v15 then
+								str = k
+								break
+							end
+						end
+					end
+
+					if not str then
+						str = v15 == "Knife" and "DefaultKnife" or "DefaultGun"
+					end
+
+					ProfileData.Weapons.Equipped[v15] = str
+
+					pcall(function()
+						EquipService.EquippedChanged:Fire(v15, str)
+					end)
+				end
+			end
+
+			return n8
+		end
+
+		local list = {}
+
+		for k in pairs(v14) do
+			local v15 = weapons[k]
+
+			list[#list + 1] = {
+				key = k,
+				name = type(v15) == "table" and v15.ItemName or k,
+				type = type(v15) == "table" and v15.ItemType or "",
+				rarity = type(v15) == "table" and v15.Rarity or "",
+				chroma = fn64(k, v14[k]),
+			}
+		end
+
+		table.sort(list, function(arg, arg2)
+			if arg.type ~= arg2.type then
+				return arg.type < arg2.type
+			end
+
+			if arg.rarity ~= arg2.rarity then
+				return arg.rarity < arg2.rarity
+			end
+			return arg.name:lower() < arg2.name:lower()
+		end)
+
+		local v15 = nil
+		-- GUI de nombres desactivada (usamos YisusWeaponSkins)
+		mM2Viz.gui = nil
+		local function fn109()
+		end
+		local function fn110()
+		end
+
+		fn89 = function(text, textColor3)
+			if v15 then
+				v15.Text = text
+				v15.TextColor3 = textColor3 or Color3.fromRGB(190, 190, 205)
+			end
+		end
+
+		local tbl32 = { Knife = nil, Gun = nil }
+
+		pcall(function()
+			tbl32.Knife = ProfileData.Weapons.Equipped.Knife
+			tbl32.Gun = ProfileData.Weapons.Equipped.Gun
+		end)
+
+		task.spawn(function()
+			for _, v16 in ipairs({ "Knife", "Gun" }) do
+				local v17 = ProfileData.Weapons.Equipped[v16]
+
+				if v17 then
+					task.spawn(function()
+						fn92(v16, v17)
+					end)
+				end
+			end
+
+			while _G.__YisusMM2Viz == mM2Viz do
+				for _, v16 in ipairs({ "Knife", "Gun" }) do
+					local v17 = nil
+
+					pcall(function()
+						v17 = ProfileData.Weapons.Equipped[v16]
+					end)
+
+					if v17 ~= tbl32[v16] then
+						tbl32[v16] = v17
+						local v18 = v17
+
+						task.spawn(function()
+							fn92(v16, v18)
+						end)
+
+						for _, v19 in ipairs(fn107(v16)) do
+							task.spawn(function()
+								fn108(v19)
+								fn106(v19, v16)
+							end)
+						end
+					end
+				end
+
+				task.wait(0.1)
+			end
+		end)
+
+		local connection6 = EquipService.EquippedChanged.Event:Connect(function(arg, arg2)
+			if arg == "Knife" or arg == "Gun" then
+				tbl32[arg] = arg2
+
+				task.spawn(function()
+					fn92(arg, arg2)
+				end)
+			end
+		end)
+
+		table.insert(mM2Viz.conns, connection6)
+
+		local function fn111(arg)
+			local connection7 = arg.ChildAdded:Connect(function(child)
+				local name = child.Name
+
+				if name == "DisplayRefKnife" or name == "DisplayRefGun" then
+					local str = name == "DisplayRefKnife" and "Knife" or "Gun"
+
+					task.delay(0.2, function()
+						local v16 = tbl20[str] and tbl21[str]
+
+						if v16 then
+							tbl20[str] = nil
+							fn92(str, v16)
+						end
+					end)
+				end
+			end)
+
+			table.insert(mM2Viz.conns, connection7)
+		end
+
+		if fn86() then
+			local v16 = fn86()
+			fn111(v16)
+		end
+
+		local connection7 = localPlayer2.CharacterAdded:Connect(function(character)
+			for _, v16 in ipairs({ "Knife", "Gun" }) do
+				local v17 = tbl20[v16]
+
+				if v17 and v17.overlay then
+					pcall(function()
+						v17.overlay:Destroy()
+					end)
+				end
+			end
+
+			tbl20 = {}
+			fn111(character)
+
+			task.delay(1, function()
+				for _, v16 in ipairs({ "Knife", "Gun" }) do
+					if tbl21[v16] then
+						fn92(v16, tbl21[v16])
+					end
+				end
+			end)
+		end)
+
+		table.insert(mM2Viz.conns, connection7)
+
+		for _, v16 in ipairs({ "Weapon_Knife", "Weapon_Gun" }) do
+			local str = v16 == "Weapon_Gun" and "Gun" or "Knife"
+
+			for _, v17 in ipairs(CollectionService_:GetTagged(v16)) do
+				if fn105(v17) then
+					task.spawn(function()
+						fn106(v17, str)
+					end)
+				end
+			end
+
+			table.insert(mM2Viz.conns, CollectionService_:GetInstanceAddedSignal(v16):Connect(function(arg)
+				if fn105(arg) then
+					task.spawn(function()
+						fn106(arg, str)
+					end)
+				end
+			end))
+
+			table.insert(mM2Viz.conns, CollectionService_:GetInstanceRemovedSignal(v16):Connect(function(arg)
+				fn108(arg)
+			end))
+		end
+
+		local function fn112(arg)
+			local knifeVisual = arg:WaitForChild("KnifeVisual", 5)
+			if not knifeVisual then
+				return
+			end
+			local v16 = nil
+
+			for _, descendant in ipairs(knifeVisual:GetDescendants()) do
+				if descendant:GetAttribute("MM2VizOverlay") then
+					v16 = descendant
+					break
+				else
+					v16 = nil
+				end
+			end
+
+			if not v16 then
+				return
+			end
+			local tbl33 = {}
+			fn82(tbl33, knifeVisual)
+
+			for _, descendant in ipairs(knifeVisual:GetDescendants()) do
+				if descendant ~= v16 and not descendant:IsDescendantOf(v16) then
+					fn82(tbl33, descendant)
+				end
+			end
+		end
+
+		table.insert(mM2Viz.conns, CollectionService_:GetInstanceAddedSignal("ThrowingKnife"):Connect(function(arg)
+			task.spawn(fn112, arg)
+		end))
+
+		local tbl33 = {}
+
+		local function fn113()
+			local v16 = fn86()
+
+			for _, v17 in ipairs(CollectionService_:GetTagged("Weapon_Knife")) do
+				if v17:IsDescendantOf(localPlayer2) or v16 and v17:IsDescendantOf(v16) then
+					return true
+				end
+			end
+
+			return false
+		end
+
+		local function fn114(arg)
+			local v16 = tbl33[arg]
+			if not v16 then
+				return
+			end
+			tbl33[arg] = nil
+
+			if v16.chroma then
+				pcall(function()
+					v16.chroma:Disconnect()
+				end)
+			end
+
+			fn85(v16.guards)
+
+			if v16.overlay then
+				pcall(function()
+					v16.overlay:Destroy()
+				end)
+			end
+		end
+
+		local function fn115(parent)
+			if tbl33[parent] or not fn113() then
+				return
+			end
+			local knife = ProfileData.Weapons.Equipped.Knife
+			local v16 = knife and v14[knife]
+			if not v16 then
+				return
+			end
+			tbl33[parent] = {}
+			local v17 = fn72(v16)
+
+			if not v17 or not v17.root or not parent.Parent then
+				if v17 and v17.root then
+					v17.root:Destroy()
+				end
+
+				tbl33[parent] = nil
+				return
+			end
+
+			local tbl34 = {}
+			fn82(tbl34, parent)
+
+			for _, descendant in ipairs(parent:GetDescendants()) do
+				fn82(tbl34, descendant)
+			end
+
+			fn70(v17, parent.CFrame * fn95(parent.Size, v16))
+			local root = v17.root
+			root.Parent = parent
+			local weldConstraint = Instance.new("WeldConstraint")
+			weldConstraint.Part0 = root
+			weldConstraint.Part1 = parent
+			weldConstraint.Parent = root
+			tbl33[parent] = { overlay = root, chroma = fn64(knife, v16) and fn65(root) or nil, guards = fn84(tbl34) }
+
+			parent.Destroying:Once(function()
+				fn114(parent)
+			end)
+		end
+
+		local function fn116(child)
+			if child:IsA("BasePart") and child.Name == "StuckKnife" then
+				task.spawn(fn115, child)
+			end
+		end
+
+		for _, child in ipairs(workspace:GetChildren()) do
+			fn116(child)
+		end
+
+		table.insert(mM2Viz.conns, workspace.ChildAdded:Connect(fn116))
+
+		task.spawn(function()
+			while _G.__YisusMM2Viz == mM2Viz do
+				pcall(fn102)
+				task.wait(2)
+			end
+		end)
+
+		mM2Viz.tune = function(arg, arg2, arg3, arg4)
+			local v16 = tbl21[arg]
+			local v17 = v16 and v14[v16]
+			if not v17 then
+				warn("nothing applied on " .. tostring(arg))
+				return
+			end
+			local n8 = (mM2VizOverride[v16] or fn80(v16, v17, arg)) * CFrame.Angles(arg2 or 0, arg3 or 0, arg4 or 0)
+			mM2VizOverride[v16] = n8
+			local tbl34 = { n8:GetComponents() }
+
+			for i, v18 in ipairs(tbl34) do
+				tbl34[i] = string.format("%.5f", v18)
+			end
+
+			print(("OVERRIDE[%q] = CFrame.new(%s)"):format(v16, table.concat(tbl34, ", ")))
+
+			task.spawn(function()
+				tbl21[arg] = nil
+				fn92(arg, v16)
+			end)
+		end
+
+		mM2Viz.tuneGrip = function(arg, arg2, arg3, arg4)
+			local v16 = nil
+
+			for k in pairs(tbl29) do
+				if (CollectionService_:HasTag(k, "Weapon_Gun") and "Gun" or "Knife") == arg then
+					v16 = k
+				end
+			end
+
+			local v17 = v16 and tbl29[v16]
+			local v18 = v17 and v14[v17.skin]
+			if not v18 then
+				warn("not holding a " .. tostring(arg))
+				return
+			end
+			local n8 = (mM2VizOverrideGrip[v17.skin] or fn94(v16, v17.skin, v18, arg)) * CFrame.Angles(arg2 or 0, arg3 or 0, arg4 or 0)
+			mM2VizOverrideGrip[v17.skin] = n8
+			local tbl34 = { n8:GetComponents() }
+
+			for i, v19 in ipairs(tbl34) do
+				tbl34[i] = string.format("%.5f", v19)
+			end
+
+			print(("OVERRIDE_GRIP[%q] = CFrame.new(%s)"):format(v17.skin, table.concat(tbl34, ", ")))
+
+			task.spawn(function()
+				fn108(v16)
+				fn106(v16, arg)
+			end)
+		end
+
+		mM2Viz.nudge = function(arg, arg2)
+			local v16 = nil
+
+			for k in pairs(tbl29) do
+				if (CollectionService_:HasTag(k, "Weapon_Gun") and "Gun" or "Knife") == arg then
+					v16 = k
+				end
+			end
+
+			local v17 = v16 and tbl29[v16]
+			if not v17 then
+				warn("not holding a " .. tostring(arg))
+				return
+			end
+			tbl27[v17.skin] = (tbl27[v17.skin] or 0) + (arg2 or 0)
+			print(("GRIP_NUDGE[%q] = %.2f"):format(v17.skin, tbl27[v17.skin]))
+
+			task.spawn(function()
+				fn108(v16)
+				fn106(v16, arg)
+			end)
+		end
+
+		mM2Viz.spawn = spawn
+		mM2Viz.despawnAll = despawnAll
+		mM2Viz.list = list
+
+		mM2Viz.meshes = v14
+
+		-- índice por nombre visible (ItemName)
+		local iconByName = {}
+		for meshKey, entry in pairs(v14) do
+			if type(entry) == "table" and type(entry.Meta) == "table" then
+				local nm = entry.Meta.ItemName
+				if type(nm) == "string" and nm ~= "" then
+					iconByName[string.lower(nm)] = meshKey
+				end
+			end
+		end
+
+		mM2Viz.icon = function(arg)
+			if type(arg) ~= "string" then return nil end
+			local function try(k)
+				local e = v14[k]
+				if e then return fn97(k, e) end
+				return nil
+			end
+			local img = try(arg)
+			if img then return img end
+			-- variantes de clave
+			img = try(arg .. "_K") or try(arg .. "_G") or try(arg .. "Knife") or try(arg .. "Gun")
+			if img then return img end
+			local chromaBase = arg:match("^(.-)Chroma$") or arg:match("^Chroma(.+)$") or arg:match("^(.-)%s*%[Chroma%]$")
+			if chromaBase then
+				img = try(chromaBase) or try(chromaBase .. "Chroma") or try(chromaBase .. "_K") or try(chromaBase .. "_G")
+				if img then return img end
+			end
+			-- por ItemName
+			local mk = iconByName[string.lower(arg)]
+			if mk then
+				img = try(mk)
+				if img then return img end
+			end
+			-- buscar ItemName en lista
+			for _, it in ipairs(list) do
+				if it.key == arg and type(it.name) == "string" then
+					mk = iconByName[string.lower(it.name)]
+					if mk then return try(mk) end
+				end
+			end
+			return nil
+		end
+
+		mM2Viz.destroy = function()
+			for _, conn in ipairs(mM2Viz.conns) do
+				pcall(function()
+					conn:Disconnect()
+				end)
+			end
+
+			for k in pairs(tbl20) do
+				pcall(fn91, k)
+			end
+
+			for k in pairs(tbl29) do
+				pcall(fn108, k)
+			end
+
+			for k in pairs(tbl33) do
+				pcall(fn114, k)
+			end
+
+			if mM2Viz.gui then
+				pcall(function()
+					mM2Viz.gui:Destroy()
+				end)
+			end
+		end
+
+		fn89(("Ready — %d weapons (%d full). Spawn + equip; works in-round too."):format(n5, n6))
+		return _G.__YisusMM2Viz
+	end
+
+-- ========== UI EXACTA estilo Apariencia (solo contenido = skins) ==========
+local mm2Viz = nil -- declarado antes de resolveIcon
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local ContentProvider = game:GetService("ContentProvider")
+local localPlayer = Players.LocalPlayer
+
+local tbl = {
+	Background = Color3.fromRGB(10, 10, 10),
+	BackgroundAlt = Color3.fromRGB(12, 12, 12),
+	Surface = Color3.fromRGB(18, 18, 18),
+	SurfaceUp = Color3.fromRGB(26, 26, 26),
+	Soft = Color3.fromRGB(120, 160, 205),
+	Line = Color3.fromRGB(42, 42, 42),
+	Border = Color3.fromRGB(68, 68, 68),
+	Text = Color3.fromRGB(240, 240, 240),
+	Icon = Color3.fromRGB(190, 190, 190),
+	Faint = Color3.fromRGB(138, 138, 138),
+	On = Color3.fromRGB(255, 255, 255),
+	OnFill = Color3.fromRGB(42, 42, 42),
+	Accent = Color3.fromRGB(238, 238, 238),
+	AccentFill = Color3.fromRGB(40, 62, 84),
+	Danger = Color3.fromRGB(255, 255, 255),
+	DangerFill = Color3.fromRGB(112, 48, 48),
+	Godly = Color3.fromRGB(255, 110, 190),
+	Ancient = Color3.fromRGB(165, 95, 245),
+}
+
+local n = 480
+local n2 = 420
+
+local function fn3(arg, arg2, parent, arg3)
+	local instance = Instance.new(arg)
+	for k, v in pairs(arg2) do
+		instance[k] = v
+	end
+	if instance:IsA("TextButton") and arg2.Text and arg2.Text ~= "" then
+		instance.TextStrokeColor3 = Color3.new(0, 0, 0)
+		instance.TextStrokeTransparency = 0.75
+	end
+	if arg3 then
+		local uiCorner = Instance.new("UICorner")
+		uiCorner.CornerRadius = UDim.new(0, math.min(arg3, 7))
+		uiCorner.Parent = instance
+	end
+	instance.Parent = parent
+	return instance
+end
+
+local v = nil
+local tbl4 = {}
+local function fn4(arg, arg2)
+	if not v then
+		table.insert(tbl4, { arg, arg2 })
+		return
+	end
+	local ok, result = pcall(v.GetAsset, arg2)
+	if ok and result then
+		arg.Image = result.Url
+		arg.ImageRectOffset = result.ImageRectOffset
+		arg.ImageRectSize = result.ImageRectSize
+	end
+end
+
+task.spawn(function()
+	local ok, result = pcall(function()
+		return loadstring(game:HttpGet("https://raw.githubusercontent.com/mstudio45/lucide-roblox-direct/refs/heads/main/source.lua"))()
+	end)
+	if ok and type(result) == "table" and result.GetAsset then
+		v = result
+		for _, v2 in ipairs(tbl4) do
+			fn4(v2[1], v2[2])
+		end
+		table.clear(tbl4)
+	end
+end)
+
+local function createImageLabel(parent, arg, arg2, imageColor3, position)
+	local imageLabel = Instance.new("ImageLabel")
+	imageLabel.BackgroundTransparency = 1
+	imageLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+	imageLabel.Position = position or UDim2.fromScale(0.5, 0.5)
+	imageLabel.Size = UDim2.fromOffset(arg2, arg2)
+	imageLabel.ImageColor3 = imageColor3
+	imageLabel.Image = ""
+	imageLabel.Active = false
+	imageLabel.Parent = parent
+	fn4(imageLabel, arg)
+	return imageLabel
+end
+
+local function extractAssetId(s)
+	if type(s) ~= "string" or s == "" then return nil end
+	return s:match("assetId=(%d+)")
+		or s:match("rbxthumb://type=Asset&w=%d+&h=%d+&id=(%d+)")
+		or s:match("rbxassetid://(%d+)")
+		or s:match("[?&]id=(%d+)")
+		or s:match("/asset/%?id=(%d+)")
+end
+
+local function thumbFromIcon(icon, itemId)
+	local id = extractAssetId(icon)
+	if id then
+		return "rbxthumb://type=Asset&w=150&h=150&id=" .. id
+	end
+	if type(icon) == "string" and (icon:find("rbxthumb://", 1, true) or icon:find("rbxassetid://", 1, true)) then
+		return icon
+	end
+	if itemId and tonumber(itemId) then
+		return "rbxthumb://type=Asset&w=150&h=150&id=" .. tostring(math.floor(tonumber(itemId)))
+	end
+	return ""
+end
+
+-- Sync.Weapons como fuente extra de imágenes
+local weaponsDb = nil
+pcall(function()
+	local RS = game:GetService("ReplicatedStorage")
+	local Sync = require(RS:WaitForChild("Database"):WaitForChild("Sync"))
+	weaponsDb = Sync and Sync.Weapons
+end)
+
+local function baseKey(key)
+	if type(key) ~= "string" then return key end
+	local b = key:match("^(.-)%s*%[Chroma%]$") or key:match("^(.-)Chroma$") or key:match("^Chroma(.+)$")
+	return b or key
+end
+
+local function resolveIcon(key, displayName)
+	if not key then return "" end
+
+	local function fromMeshes(k)
+		if not (mm2Viz and mm2Viz.meshes) then return "" end
+		local e = mm2Viz.meshes[k]
+		if type(e) == "table" and type(e.Meta) == "table" then
+			return thumbFromIcon(e.Meta.Image, e.Meta.ItemID)
+		end
+		return ""
+	end
+
+	-- 1) engine icon (ya busca variantes)
+	local icon = nil
+	pcall(function()
+		if mm2Viz and mm2Viz.icon then icon = mm2Viz.icon(key) end
+	end)
+	local img = thumbFromIcon(icon)
+	if img ~= "" then return img end
+
+	-- 2) meshes directo + sufijos
+	img = fromMeshes(key)
+	if img ~= "" then return img end
+	for _, suf in ipairs({ "_K", "_G", "Chroma", "_Knife", "_Gun" }) do
+		img = fromMeshes(key .. suf)
+		if img ~= "" then return img end
+	end
+
+	-- 3) por nombre visible en Meta.ItemName
+	if mm2Viz and mm2Viz.meshes then
+		local want = string.lower(tostring(displayName or key))
+		for meshKey, entry in pairs(mm2Viz.meshes) do
+			if type(entry) == "table" and type(entry.Meta) == "table" then
+				local nm = entry.Meta.ItemName
+				if type(nm) == "string" and string.lower(nm) == want then
+					img = thumbFromIcon(entry.Meta.Image, entry.Meta.ItemID)
+					if img ~= "" then return img end
+				end
+			end
+		end
+	end
+
+	-- 4) Sync.Weapons
+	if weaponsDb then
+		local w = weaponsDb[key] or weaponsDb[baseKey(key)]
+		if type(w) == "table" then
+			img = thumbFromIcon(w.Image, w.ItemID)
+			if img ~= "" then return img end
+		end
+	end
+
+	-- 5) base chroma
+	local bk = baseKey(key)
+	if bk ~= key then
+		return resolveIcon(bk, displayName)
+	end
+	return ""
+end
+
+local function rarityColor(r)
+	if r == "Godly" then return tbl.Godly end
+	if r == "Ancient" then return tbl.Ancient end
+	return tbl.Border
+end
+
+-- destroy old
+pcall(function()
+	local hui = gethui and gethui()
+	for _, parent in ipairs({ hui, game:GetService("CoreGui"), localPlayer:FindFirstChild("PlayerGui") }) do
+		if parent then
+			for _, name in ipairs({ "YisusWeaponSkins", "RyshubSkinWeapons", "MM2Spawner" }) do
+				local o = parent:FindFirstChild(name)
+				if o then o:Destroy() end
+			end
+		end
+	end
+end)
+
+local v3 = gethui and gethui() or nil
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "RyshubSkinWeapons"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.DisplayOrder = 2147483647
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+if not pcall(function() screenGui.Parent = v3 end) then
+	screenGui.Parent = localPlayer:WaitForChild("PlayerGui")
+end
+
+local Frame = fn3("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(n, n2),
+	BackgroundColor3 = tbl.Background,
+	BorderSizePixel = 0,
+	Active = true,
+}, screenGui, 16)
+
+fn3("UIStroke", { Color = tbl.Border, Thickness = 1, Transparency = 0.2 }, Frame)
+local uiGradient = Instance.new("UIGradient")
+uiGradient.Color = ColorSequence.new(tbl.Background, tbl.Background)
+uiGradient.Rotation = 90
+uiGradient.Parent = Frame
+
+fn3("TextButton", {
+	Text = "",
+	Size = UDim2.new(1, 0, 1, 0),
+	BackgroundTransparency = 1,
+	AutoButtonColor = false,
+	Active = true,
+	Selectable = false,
+	ZIndex = 0,
+}, Frame)
+
+local uiScale = Instance.new("UIScale")
+uiScale.Parent = Frame
+local flag = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+
+local function fn44()
+	local currentCamera = workspace.CurrentCamera
+	currentCamera = currentCamera and currentCamera.ViewportSize or Vector2.new(1280, 720)
+	local n3 = 0.92
+	local n4 = 0.94
+	if flag then
+		n3 = 0.78
+		n4 = 0.9
+	end
+	uiScale.Scale = math.clamp(math.min(currentCamera.X * n4 / n, currentCamera.Y * n3 / n2) * 0.9, 0.36, 0.9)
+end
+fn44()
+
+local Frame2 = fn3("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 52) }, Frame)
+
+fn3("TextLabel", {
+	BackgroundTransparency = 1,
+	Position = UDim2.fromOffset(18, 15),
+	Size = UDim2.fromOffset(180, 22),
+	Font = Enum.Font.GothamBold,
+	Text = "YisusHub",
+	TextSize = 17,
+	TextColor3 = tbl.Text,
+	TextXAlignment = Enum.TextXAlignment.Left,
+}, Frame)
+
+local TextButton = fn3("TextButton", {
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -44, 0, 13),
+	Size = UDim2.fromOffset(26, 26),
+	BackgroundColor3 = tbl.Surface,
+	BorderSizePixel = 0,
+	AutoButtonColor = true,
+	Font = Enum.Font.GothamBold,
+	Text = "",
+	TextSize = 14,
+	TextColor3 = tbl.Icon,
+}, Frame, 8)
+createImageLabel(TextButton, "minus", 16, tbl.Icon)
+
+local TextButton2 = fn3("TextButton", {
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -14, 0, 13),
+	Size = UDim2.fromOffset(26, 26),
+	BackgroundColor3 = tbl.Surface,
+	BorderSizePixel = 0,
+	AutoButtonColor = true,
+	Font = Enum.Font.GothamBold,
+	Text = "",
+	TextSize = 12,
+	TextColor3 = tbl.Icon,
+}, Frame, 8)
+createImageLabel(TextButton2, "x", 16, tbl.Icon)
+
+fn3("Frame", {
+	Position = UDim2.fromOffset(14, 52),
+	Size = UDim2.new(0, 168, 0, 1),
+	BackgroundColor3 = tbl.Line,
+	BorderSizePixel = 0,
+}, Frame)
+
+fn3("Frame", {
+	Position = UDim2.fromOffset(194, 52),
+	Size = UDim2.new(1, -208, 0, 1),
+	BackgroundColor3 = tbl.Line,
+	BorderSizePixel = 0,
+}, Frame)
+
+local PlayerListHeading = fn3("TextLabel", {
+	BackgroundTransparency = 1,
+	Position = UDim2.fromOffset(18, 58),
+	Size = UDim2.fromOffset(160, 18),
+	Font = Enum.Font.GothamBold,
+	Text = "Skins · …",
+	TextSize = 11,
+	TextColor3 = tbl.Faint,
+	TextXAlignment = Enum.TextXAlignment.Left,
+}, Frame)
+
+-- LEFT: grid of images (same column as player list)
+local ScrollingFrame = fn3("ScrollingFrame", {
+	Position = UDim2.fromOffset(14, 80),
+	Size = UDim2.fromOffset(168, 248),
+	BackgroundColor3 = tbl.Surface,
+	BackgroundTransparency = 0.35,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 4,
+	ScrollBarImageColor3 = tbl.Soft,
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(0, 0, 0, 0),
+}, Frame, 8)
+
+local grid = Instance.new("UIGridLayout")
+grid.CellSize = UDim2.fromOffset(72, 72)
+grid.CellPadding = UDim2.fromOffset(6, 6)
+grid.SortOrder = Enum.SortOrder.LayoutOrder
+grid.HorizontalAlignment = Enum.HorizontalAlignment.Center
+grid.Parent = ScrollingFrame
+
+fn3("UIPadding", {
+	PaddingTop = UDim.new(0, 6),
+	PaddingBottom = UDim.new(0, 6),
+	PaddingLeft = UDim.new(0, 6),
+	PaddingRight = UDim.new(0, 6),
+}, ScrollingFrame)
+
+-- RIGHT column
+local n3 = 268
+local Frame3 = fn3("Frame", {
+	Position = UDim2.fromOffset(194, 58),
+	Size = UDim2.fromOffset(n3, 28),
+	BackgroundTransparency = 1,
+}, Frame)
+
+local TextBox = fn3("TextBox", {
+	Size = UDim2.new(1, -36, 1, 0),
+	BackgroundColor3 = tbl.Surface,
+	BorderSizePixel = 0,
+	Font = Enum.Font.Gotham,
+	PlaceholderText = "Buscar skin...",
+	PlaceholderColor3 = tbl.Faint,
+	Text = "",
+	TextSize = 12,
+	TextColor3 = tbl.Text,
+	ClearTextOnFocus = false,
+}, Frame3, 8)
+
+local TextButton3 = fn3("TextButton", {
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, 0, 0.5, 0),
+	Size = UDim2.fromOffset(28, 28),
+	BackgroundColor3 = tbl.Surface,
+	BorderSizePixel = 0,
+	AutoButtonColor = true,
+	Text = "",
+}, Frame3, 8)
+createImageLabel(TextButton3, "search", 17, tbl.Icon)
+
+local actionButtonWidth = math.floor((n3 - 8) / 2)
+local actionButtonX2 = 194 + actionButtonWidth + 8
+
+-- Preview card
+local Frame4 = fn3("Frame", {
+	Position = UDim2.fromOffset(194, 96),
+	Size = UDim2.fromOffset(n3, 200),
+	BackgroundColor3 = tbl.Surface,
+	BorderSizePixel = 0,
+}, Frame, 12)
+fn3("UIStroke", { Color = tbl.Line, Thickness = 1 }, Frame4)
+
+local ImageLabel = fn3("ImageLabel", {
+	BackgroundTransparency = 1,
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 16),
+	Size = UDim2.fromOffset(140, 140),
+	ScaleType = Enum.ScaleType.Fit,
+	Image = "",
+}, Frame4)
+
+local TextLabel2 = fn3("TextLabel", {
+	BackgroundTransparency = 1,
+	Position = UDim2.fromOffset(12, 162),
+	Size = UDim2.new(1, -24, 0, 18),
+	Font = Enum.Font.GothamBold,
+	Text = "elige una skin",
+	TextSize = 13,
+	TextColor3 = tbl.Text,
+	TextXAlignment = Enum.TextXAlignment.Center,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+}, Frame4)
+
+local TextLabel3 = fn3("TextLabel", {
+	BackgroundTransparency = 1,
+	Position = UDim2.fromOffset(12, 180),
+	Size = UDim2.new(1, -24, 0, 14),
+	Font = Enum.Font.Gotham,
+	Text = "",
+	TextSize = 11,
+	TextColor3 = tbl.Faint,
+	TextXAlignment = Enum.TextXAlignment.Center,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+}, Frame4)
+
+local function fn45(arg, arg2, arg3, arg4, arg5, arg6, arg7, arg8)
+	local TextButton5 = fn3("TextButton", {
+		Position = UDim2.fromOffset(arg, arg2),
+		Size = UDim2.fromOffset(arg3, arg4),
+		BackgroundColor3 = arg7,
+		BorderSizePixel = 0,
+		AutoButtonColor = true,
+		Font = Enum.Font.GothamBold,
+		Text = arg5,
+		TextSize = 12,
+		TextColor3 = arg8,
+	}, Frame, 8)
+	if arg6 then
+		fn3("UIPadding", { PaddingLeft = UDim.new(0, 18) }, TextButton5)
+		createImageLabel(TextButton5, arg6, 14, arg8, UDim2.new(0, 2, 0.5, 0))
+	end
+	return TextButton5
+end
+
+local aplicar = fn45(194, 310, actionButtonWidth, 30, "Spawn", "plus", tbl.OnFill, tbl.On)
+local quitar = fn45(actionButtonX2, 310, actionButtonWidth, 30, "Despawn", "rotate-ccw", tbl.Surface, tbl.Icon)
+
+local fAll = fn45(194, 348, actionButtonWidth, 26, "All", nil, tbl.OnFill, tbl.On)
+local fKnife = fn45(actionButtonX2, 348, actionButtonWidth, 26, "Knife", nil, tbl.Surface, tbl.Faint)
+local fGun = fn45(194, 384, actionButtonWidth, 26, "Gun", nil, tbl.Surface, tbl.Faint)
+local fSpawnAll = fn45(actionButtonX2, 384, actionButtonWidth, 26, "Spawn all", nil, tbl.Surface, tbl.Faint)
+
+local Status = fn3("TextLabel", {
+	BackgroundTransparency = 1,
+	Position = UDim2.fromOffset(18, 338),
+	Size = UDim2.fromOffset(160, 60),
+	Font = Enum.Font.Gotham,
+	Text = "Cargando...",
+	TextSize = 11,
+	TextColor3 = tbl.Faint,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	TextWrapped = true,
+}, Frame)
+
+-- minimize pill
+local flag2 = false
+local TextButton5 = fn3("TextButton", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Size = UDim2.fromOffset(46, 46),
+	BackgroundColor3 = tbl.Background,
+	BorderSizePixel = 0,
+	AutoButtonColor = true,
+	Font = Enum.Font.GothamBold,
+	Text = "Y",
+	TextSize = 18,
+	TextColor3 = tbl.Text,
+	Visible = false,
+}, screenGui, 23)
+fn3("UIStroke", { Color = tbl.Border, Thickness = 1.5, Transparency = 0.1 }, TextButton5)
+
+local function fn47(visible)
+	flag2 = visible
+	if visible then TextButton5.Position = UDim2.fromOffset(72, 100) end
+	Frame.Visible = not visible
+	TextButton5.Visible = visible
+end
+TextButton.Activated:Connect(function() fn47(true) end)
+
+local tbl20 = nil
+TextButton5.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		tbl20 = { desde = input.Position, origen = TextButton5.Position, movio = false }
+	end
+end)
+TextButton5.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		local v7 = tbl20
+		tbl20 = nil
+		if v7 and not v7.movio then fn47(false) end
+	end
+end)
+UserInputService.InputChanged:Connect(function(input)
+	local v7 = tbl20
+	if not v7 then return end
+	if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
+	local n5 = input.Position - v7.desde
+	if n5.Magnitude > 6 then v7.movio = true end
+	if v7.movio then
+		TextButton5.Position = UDim2.new(v7.origen.X.Scale, v7.origen.X.Offset + n5.X, v7.origen.Y.Scale, v7.origen.Y.Offset + n5.Y)
+	end
+end)
+
+-- close confirm
+local Frame5 = fn3("Frame", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = tbl.Background,
+	BackgroundTransparency = 0.3,
+	BorderSizePixel = 0,
+	Visible = false,
+	ZIndex = 20,
+	Active = true,
+}, Frame, 16)
+fn3("TextButton", {
+	Text = "",
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	AutoButtonColor = false,
+	ZIndex = 20,
+}, Frame5)
+local Frame6 = fn3("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(300, 132),
+	BackgroundColor3 = tbl.Surface,
+	BorderSizePixel = 0,
+	ZIndex = 21,
+}, Frame5, 12)
+fn3("UIStroke", { Color = tbl.Line, Thickness = 1 }, Frame6)
+fn3("TextLabel", {
+	BackgroundTransparency = 1,
+	Position = UDim2.fromOffset(16, 16),
+	Size = UDim2.new(1, -32, 0, 22),
+	Font = Enum.Font.GothamBold,
+	Text = "¿Cerrar Skin Changer?",
+	TextSize = 15,
+	TextColor3 = tbl.Text,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	ZIndex = 22,
+}, Frame6)
+fn3("TextLabel", {
+	BackgroundTransparency = 1,
+	Position = UDim2.fromOffset(16, 40),
+	Size = UDim2.new(1, -32, 0, 32),
+	Font = Enum.Font.Gotham,
+	Text = "se cierra el menú. si solo queres esconderlo usa el –",
+	TextSize = 11,
+	TextColor3 = tbl.Faint,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextWrapped = true,
+	ZIndex = 22,
+}, Frame6)
+local TextButton6 = fn3("TextButton", {
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, -16, 1, -14),
+	Size = UDim2.fromOffset(96, 30),
+	BackgroundColor3 = tbl.DangerFill,
+	BorderSizePixel = 0,
+	AutoButtonColor = true,
+	Font = Enum.Font.GothamBold,
+	Text = "Cerrar",
+	TextSize = 12,
+	TextColor3 = tbl.Danger,
+	ZIndex = 22,
+}, Frame6, 8)
+fn3("TextButton", {
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, -120, 1, -14),
+	Size = UDim2.fromOffset(96, 30),
+	BackgroundColor3 = tbl.SurfaceUp,
+	BorderSizePixel = 0,
+	AutoButtonColor = true,
+	Font = Enum.Font.GothamBold,
+	Text = "Cancelar",
+	TextSize = 12,
+	TextColor3 = tbl.Icon,
+	ZIndex = 22,
+}, Frame6, 8).Activated:Connect(function()
+	Frame5.Visible = false
+end)
+
+TextButton2.Activated:Connect(function()
+	if flag2 then fn47(false) end
+	Frame5.Visible = true
+end)
+
+-- state
+-- mm2Viz ya declarado arriba
+local selectedKey = nil
+local filterType = "All"
+local searchQuery = ""
+local tiles = {}
+
+local function setFilter(which)
+	filterType = which
+	for btn, name in pairs({ [fAll] = "All", [fKnife] = "Knife", [fGun] = "Gun" }) do
+		local on = name == filterType
+		btn.BackgroundColor3 = on and tbl.OnFill or tbl.Surface
+		btn.TextColor3 = on and tbl.On or tbl.Faint
+	end
+end
+
+local function setSelected(item)
+	selectedKey = item and item.key or nil
+	if not item then
+		TextLabel2.Text = "elige una skin"
+		TextLabel3.Text = ""
+		ImageLabel.Image = ""
+		return
+	end
+	TextLabel2.Text = item.name or item.key
+	TextLabel3.Text = string.format("%s · %s%s", item.type or "?", item.rarity or "?", item.chroma and " · Chroma" or "")
+	ImageLabel.Image = resolveIcon(item.key, item.name)
+end
+
+local function rebuildGrid()
+	for _, t in ipairs(tiles) do
+		pcall(function() t.btn:Destroy() end)
+	end
+	table.clear(tiles)
+	if not mm2Viz or not mm2Viz.list then return end
+
+	local list = {}
+	for _, item in ipairs(mm2Viz.list) do list[#list + 1] = item end
+	table.sort(list, function(a, b)
+		if a.type ~= b.type then return tostring(a.type) < tostring(b.type) end
+		if a.rarity ~= b.rarity then return tostring(a.rarity) < tostring(b.rarity) end
+		return tostring(a.name):lower() < tostring(b.name):lower()
+	end)
+
+	local q = string.lower(searchQuery or "")
+	local order = 0
+	local preload = {}
+
+	for _, item in ipairs(list) do
+		local okType = (filterType == "All") or (item.type == filterType)
+		local name = tostring(item.name or item.key)
+		local okSearch = (q == "")
+			or string.find(string.lower(name), q, 1, true)
+			or string.find(string.lower(item.key), q, 1, true)
+		if okType and okSearch then
+			order = order + 1
+			local btn = fn3("TextButton", {
+				LayoutOrder = order,
+				Text = "",
+				AutoButtonColor = false,
+				BackgroundColor3 = tbl.SurfaceUp,
+				BorderSizePixel = 0,
+			}, ScrollingFrame, 8)
+			local st = fn3("UIStroke", {
+				Color = rarityColor(item.rarity),
+				Thickness = 1.4,
+				Transparency = (selectedKey == item.key) and 0.1 or 0.5,
+			}, btn)
+			local img = fn3("ImageLabel", {
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(58, 58),
+				ScaleType = Enum.ScaleType.Fit,
+				Image = "",
+			}, btn)
+			img.Image = resolveIcon(item.key, item.name)
+			if img.Image ~= "" then
+				preload[#preload + 1] = img
+			else
+				-- reintento tardío (a veces el thumb tarda)
+				task.delay(0.35, function()
+					if img and img.Parent then
+						local again = resolveIcon(item.key, item.name)
+						if again ~= "" then img.Image = again end
+					end
+				end)
+			end
+
+			btn.MouseButton1Click:Connect(function()
+				setSelected(item)
+				for _, t in ipairs(tiles) do
+					t.st.Transparency = (t.key == item.key) and 0.1 or 0.5
+				end
+			end)
+			tiles[#tiles + 1] = { btn = btn, key = item.key, st = st }
+		end
+	end
+
+	PlayerListHeading.Text = ("Skins · %d"):format(order)
+	task.spawn(function()
+		pcall(function() ContentProvider:PreloadAsync(preload) end)
+	end)
+end
+
+fAll.Activated:Connect(function() setFilter("All") rebuildGrid() end)
+fKnife.Activated:Connect(function() setFilter("Knife") rebuildGrid() end)
+fGun.Activated:Connect(function() setFilter("Gun") rebuildGrid() end)
+
+TextBox:GetPropertyChangedSignal("Text"):Connect(function()
+	searchQuery = TextBox.Text or ""
+	rebuildGrid()
+end)
+TextButton3.Activated:Connect(function()
+	searchQuery = TextBox.Text or ""
+	rebuildGrid()
+end)
+
+aplicar.Activated:Connect(function()
+	if not mm2Viz then Status.Text = "engine no listo" return end
+	if not selectedKey then Status.Text = "elige una skin" return end
+	local ok = pcall(function() mm2Viz.spawn(selectedKey, 1) end)
+	Status.Text = ok and "spawned · equípala en inventario" or "error al spawn"
+	Status.TextColor3 = ok and tbl.Soft or Color3.fromRGB(255, 100, 100)
+end)
+
+quitar.Activated:Connect(function()
+	if not mm2Viz then return end
+	pcall(mm2Viz.despawnAll)
+	Status.Text = "despawn all"
+	Status.TextColor3 = tbl.Faint
+end)
+
+fSpawnAll.Activated:Connect(function()
+	if not mm2Viz then return end
+	task.spawn(function()
+		for _, item in ipairs(mm2Viz.list or {}) do
+			pcall(mm2Viz.spawn, item.key, 1)
+		end
+		Status.Text = "spawned all"
+		Status.TextColor3 = tbl.Soft
+	end)
+end)
+
+TextButton6.Activated:Connect(function()
+	Frame5.Visible = false
+	if mm2Viz and mm2Viz.destroy then pcall(mm2Viz.destroy) end
+	screenGui:Destroy()
+end)
+
+-- drag
+local flag4, v7, v8
+Frame2.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		flag4 = true
+		v7 = input.Position
+		v8 = Frame.Position
+	end
+end)
+Frame2.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		flag4 = false
+	end
+end)
+UserInputService.InputChanged:Connect(function(input)
+	if not (flag4 and v7 and v8) then return end
+	if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
+	local n5 = input.Position - v7
+	Frame.Position = UDim2.new(v8.X.Scale, v8.X.Offset + n5.X, v8.Y.Scale, v8.Y.Offset + n5.Y)
+end)
+
+local cam = workspace.CurrentCamera
+if cam then
+	cam:GetPropertyChangedSignal("ViewportSize"):Connect(fn44)
+end
+
+setFilter("All")
+
+task.spawn(function()
+	Status.Text = "iniciando engine..."
+	local ok, result = pcall(InitMM2Viz)
+	if ok and type(result) == "table" then
+		mm2Viz = result
+		if mm2Viz.gui then pcall(function() mm2Viz.gui:Destroy() end) mm2Viz.gui = nil end
+		Status.Text = "listo · " .. tostring(#(mm2Viz.list or {})) .. " skins"
+		rebuildGrid()
+	else
+		Status.Text = "error: " .. tostring(result):sub(1, 70)
+		warn("[Skin]", result)
+	end
+end)
