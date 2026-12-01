@@ -1,0 +1,1515 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local HttpService = game:GetService("HttpService")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+local TweenService = game:GetService("TweenService")
+local str = "avatar-visual/slow.json"
+local localPlayer = Players.LocalPlayer
+
+local Icons = {
+	["minus"]      = "rbxassetid://94928568214894",
+	["x"]          = "rbxassetid://88505630454141",
+	["search"]     = "rbxassetid://91337265184176",
+	["shirt"]      = "rbxassetid://116620312917084",
+	["rotate"]     = "rbxassetid://138787416103994",
+	["user-x"]     = "rbxassetid://137010776576275",
+	["user-check"] = "rbxassetid://137010776576275",
+}
+
+local str_ui = {
+	es = {
+		players = "Jugadores", favs = "Favoritos",
+		search_ph = "Buscar ID o nombre",
+		pick = "Elegí un jugador",
+		copy = "Copiar", remove = "Quitar",
+		cross_on = "Atravesar: sí", cross_off = "Atravesar: no", emotes = "Emotes",
+		status_idle = "Sin aplicar", status_loading = "Descargando...", status_ok = "Aplicado",
+		close_title = "¿Cerrar Slow?",
+		close_desc = "Se quitará la skin y se apagará todo. Para ocultarlo, usá el botón –",
+		close_yes = "Cerrar", close_no = "Cancelar",
+		tab_players = "Online", tab_favs = "Guardados",
+		empty_favs = "Aún no tenés favoritos",
+	},
+	en = {
+		players = "Players", favs = "Favorites",
+		search_ph = "Search ID or name",
+		pick = "Pick a player",
+		copy = "Copy", remove = "Remove",
+		cross_on = "Walkthrough: yes", cross_off = "Walkthrough: no", emotes = "Emotes",
+		status_idle = "Not applied", status_loading = "Downloading...", status_ok = "Applied",
+		close_title = "Close Slow?",
+		close_desc = "The skin will be removed and everything will shut down. To hide it, use the – button",
+		close_yes = "Close", close_no = "Cancel",
+		tab_players = "Online", tab_favs = "Saved",
+		empty_favs = "No favorites yet",
+	},
+}
+
+local Theme = {
+	Background = Color3.fromRGB(12, 12, 14),
+	BackgroundAlt = Color3.fromRGB(18, 18, 22),
+	Surface = Color3.fromRGB(26, 26, 32),
+	SurfaceHover = Color3.fromRGB(36, 36, 44),
+	Border = Color3.fromRGB(50, 50, 60),
+	Text = Color3.fromRGB(245, 245, 245),
+	TextDim = Color3.fromRGB(170, 170, 170),
+	Faint = Color3.fromRGB(90, 90, 100),
+	Accent = Color3.fromRGB(255, 255, 255),
+	AccentBg = Color3.fromRGB(40, 40, 48),
+}
+
+local tbl3 = {
+	userId = nil, nombre = nil, usuario = nil, aplicado = nil,
+	favoritos = {}, rig = "R15", colision = false, lang = "es",
+}
+
+local tbl2 = {
+	idle = "IdleAnimation", walk = "WalkAnimation", run = "RunAnimation",
+	jump = "JumpAnimation", fall = "FallAnimation", climb = "ClimbAnimation", swim = "SwimAnimation",
+}
+
+local n, n2 = 900, 660
+local lang = tbl3.lang
+local T = function(k) return str_ui[lang][k] or k end
+
+local function fn()
+	if typeof(readfile) ~= "function" or typeof(isfile) ~= "function" then return end
+	local ok, result = pcall(function() return isfile(str) and readfile(str) or nil end)
+	if not ok or type(result) ~= "string" then return end
+	local ok2, r = pcall(HttpService.JSONDecode, HttpService, result)
+	if not (ok2 and type(r) == "table") then return end
+	if type(r.favoritos) == "table" then
+		for _, f in ipairs(r.favoritos) do
+			if type(f) == "table" and tonumber(f.userId) then
+				table.insert(tbl3.favoritos, {
+					userId = tonumber(f.userId),
+					nombre = tostring(f.nombre or f.userId),
+					usuario = type(f.usuario) == "string" and f.usuario or nil,
+				})
+			end
+		end
+	end
+	if tonumber(r.userId) then
+		tbl3.userId = tonumber(r.userId)
+		tbl3.nombre = tostring(r.nombre or r.userId)
+		tbl3.usuario = type(r.usuario) == "string" and r.usuario or nil
+	end
+	if r.rig == "R6" or r.rig == "R15" then tbl3.rig = r.rig end
+	if type(r.colision) == "boolean" then tbl3.colision = r.colision end
+	if r.lang == "es" or r.lang == "en" then tbl3.lang = r.lang end
+end
+
+local function fn2()
+	if typeof(writefile) ~= "function" then return end
+	pcall(function()
+		if typeof(isfolder) == "function" and typeof(makefolder) == "function" and not isfolder("avatar-visual") then
+			makefolder("avatar-visual")
+		end
+	end)
+	pcall(writefile, str, HttpService:JSONEncode({
+		userId = tbl3.userId, nombre = tbl3.nombre, usuario = tbl3.usuario,
+		favoritos = tbl3.favoritos, rig = tbl3.rig, colision = tbl3.colision,
+		lang = tbl3.lang,
+	}))
+end
+
+local function tween(obj, props, t, style, dir)
+	local tw = TweenService:Create(obj, TweenInfo.new(t or 0.2, style or Enum.EasingStyle.Quart, dir or Enum.EasingDirection.Out), props)
+	tw:Play()
+	return tw
+end
+
+local function newInst(class, props, parent, radius)
+	local inst = Instance.new(class)
+	for k, v in pairs(props) do inst[k] = v end
+	if radius then
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, math.min(radius, 8))
+		c.Parent = inst
+	end
+	inst.Parent = parent
+	return inst
+end
+
+local function mkIcon(parent, name, size, color, position)
+	local img = Instance.new("ImageLabel")
+	img.BackgroundTransparency = 1
+	img.AnchorPoint = Vector2.new(0.5, 0.5)
+	img.Position = position or UDim2.fromScale(0.5, 0.5)
+	img.Size = UDim2.fromOffset(size, size)
+	img.ImageColor3 = color or Color3.new(1,1,1)
+	img.Image = Icons[name] or ""
+	img.ScaleType = Enum.ScaleType.Fit
+	img.Parent = parent
+	return img
+end
+
+local function fn5()
+	return localPlayer.Character
+end
+
+local function fn6(arg, arg2, arg3)
+	local ok, result
+	if arg3 == "R6" then
+		if not arg2 then return nil end
+		ok, result = pcall(Players.CreateHumanoidModelFromDescription, Players, arg2, Enum.HumanoidRigType.R6)
+	else
+		ok, result = pcall(Players.CreateHumanoidModelFromUserId, Players, arg)
+		local h = ok and result and result:FindFirstChildOfClass("Humanoid")
+		if h and h.RigType ~= Enum.HumanoidRigType.R15 and arg2 then
+			result:Destroy()
+			ok, result = pcall(Players.CreateHumanoidModelFromDescription, Players, arg2, Enum.HumanoidRigType.R15)
+		end
+	end
+	if not (ok and result) then return nil end
+	result.Parent = nil
+	return result
+end
+
+local cacheU, cacheDesc, cacheObj = {}, {}, {}
+
+local function fetchUser(uid)
+	if cacheU[uid] then return cacheU[uid].nombre, cacheU[uid].usuario end
+	local p = Players:GetPlayerByUserId(uid)
+	local dn, un
+	if p then dn, un = p.DisplayName, p.Name
+	else
+		local ok, r = pcall(Players.GetNameFromUserIdAsync, Players, uid)
+		if ok and r then dn = r; un = r end
+	end
+	if un then cacheU[uid] = { nombre = dn or un, usuario = un } end
+	return dn, un
+end
+
+local function fetchRig(uid)
+	local ok, r = pcall(Players.GetCharacterAppearanceInfoAsync, Players, uid)
+	if ok and type(r) == "table" then
+		local at = r.playerAvatarType
+		if at == "R6" or at == "R15" then return at end
+	end
+	return nil
+end
+
+local function fetchDesc(uid)
+	if cacheDesc[uid] then return cacheDesc[uid] end
+	local p = Players:GetPlayerByUserId(uid)
+	local h = p and p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+	local d = nil
+	if h then
+		local ok, r = pcall(h.GetAppliedDescription, h)
+		if ok and r then d = r end
+	end
+	if not d then
+		local ok, r = pcall(Players.GetHumanoidDescriptionFromUserId, Players, uid)
+		if ok and r then d = r end
+	end
+	if d then cacheDesc[uid] = d end
+	return d
+end
+
+local function getAsset(arg)
+	local k = tostring(arg)
+	if cacheObj[k] ~= nil then return cacheObj[k] or nil end
+	local ok, r = pcall(game.GetObjects, game, "rbxassetid://" .. k)
+	if not (ok and type(r) == "table") then cacheObj[k] = false; return nil end
+	for _, v in ipairs(r) do v.Parent = nil end
+	cacheObj[k] = r
+	return r
+end
+
+local function preloadAssets(desc)
+	local tasks = 0
+	for _, key in pairs(tbl2) do
+		local v = desc[key]
+		if type(v) == "number" and v > 0 and cacheObj[tostring(v)] == nil then
+			tasks += 1
+			task.spawn(function() getAsset(v); tasks -= 1 end)
+		end
+	end
+	local start = os.clock()
+	while tasks > 0 and os.clock() - start < 15 do task.wait(0.05) end
+end
+
+local function parseAnimations(desc)
+	local out = {}
+	preloadAssets(desc)
+	for k, key in pairs(tbl2) do
+		local v = desc[key]
+		if type(v) == "number" and v > 0 then
+			local objs = getAsset(v) or {}
+			for _, obj in ipairs(objs) do
+				for _, d in ipairs(obj:GetDescendants()) do
+					if d:IsA("Animation") and d.Parent and d.Parent ~= obj then
+						local nm = d.Parent.Name
+						out[nm] = out[nm] or {}
+						table.insert(out[nm], d)
+					elseif d:IsA("Animation") then
+						out[k] = out[k] or {}
+						table.insert(out[k], d)
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
+local function listEmotes(desc)
+	local list = {}
+	local ok, r = pcall(desc.GetEmotes, desc)
+	if not (ok and type(r) == "table") then return list end
+	local eq = {}
+	local ok2, r2 = pcall(desc.GetEquippedEmotes, desc)
+	if ok2 and type(r2) == "table" then for _, v in ipairs(r2) do eq[v.Name] = v.Slot end end
+	for k, v in pairs(r) do
+		local num = type(v) == "table" and tonumber(v[1]) or tonumber(v)
+		if num then table.insert(list, { nombre = k, id = num, slot = eq[k] or 99 }) end
+	end
+	table.sort(list, function(a, b)
+		if a.slot ~= b.slot then return a.slot < b.slot end
+		return a.nombre < b.nombre
+	end)
+	return list
+end
+
+local charBackup = setmetatable({}, { __mode = "k" })
+local descBackup = setmetatable({}, { __mode = "k" })
+
+local function getCharBackup(char)
+	if charBackup[char] then return charBackup[char] end
+	local b = { anim = {} }
+	local h = char:FindFirstChildOfClass("Humanoid")
+	if h then b.hipHeight = h.HipHeight end
+	local animate = char:FindFirstChild("Animate")
+	if animate then
+		for k in pairs(tbl2) do
+			local node = animate:FindFirstChild(k)
+			if node then
+				b.anim[k] = {}
+				for _, c in ipairs(node:GetChildren()) do
+					if c:IsA("Animation") then
+						local cl = c:Clone(); cl.Parent = nil
+						table.insert(b.anim[k], cl)
+					end
+				end
+			end
+		end
+	end
+	charBackup[char] = b
+	return b
+end
+
+local function restoreHip(char, b)
+	local h = char:FindFirstChildOfClass("Humanoid")
+	if h and b.hipHeight then pcall(function() h.HipHeight = b.hipHeight end) end
+end
+
+local function resetHumanoidAnims(char)
+	local animate = char:FindFirstChild("Animate")
+	local h = char:FindFirstChildOfClass("Humanoid")
+	if not (animate and h) then return end
+	for _, tr in ipairs(h:GetPlayingAnimationTracks()) do
+		if tr.Priority ~= Enum.AnimationPriority.Action then pcall(tr.Stop, tr, 0) end
+	end
+	animate.Disabled = true
+	animate.Disabled = false
+end
+
+local function applyAnims(char, anims)
+	local animate = char:FindFirstChild("Animate")
+	if not animate then return 0 end
+	local count = 0
+	for k, list in pairs(anims) do
+		local node = animate:FindFirstChild(k)
+		if node and #list > 0 then
+			for _, c in ipairs(node:GetChildren()) do
+				if c:IsA("Animation") then c:Destroy() end
+			end
+			for _, a in ipairs(list) do a:Clone().Parent = node; count += 1 end
+		end
+	end
+	if count > 0 then resetHumanoidAnims(char) end
+	return count
+end
+
+local function restoreAnims(char, backup)
+	local animate = char:FindFirstChild("Animate")
+	if not (animate and backup and backup.anim) then return end
+	local touched = false
+	for k, list in pairs(backup.anim) do
+		local node = animate:FindFirstChild(k)
+		if node then
+			for _, c in ipairs(node:GetChildren()) do
+				if c:IsA("Animation") then c:Destroy() end
+			end
+			for _, a in ipairs(list) do a:Clone().Parent = node end
+			touched = true
+		end
+	end
+	if touched then resetHumanoidAnims(char) end
+end
+
+local function getHumDesc(char)
+	local h = char and char:FindFirstChildOfClass("Humanoid")
+	return h and h:FindFirstChildOfClass("HumanoidDescription") or nil
+end
+
+local function equipEmotes(char, list)
+	local d = getHumDesc(char)
+	if not d then return 0 end
+	if not descBackup[char] then
+		local ok, r = pcall(d.GetEmotes, d)
+		local ok2, r2 = pcall(d.GetEquippedEmotes, d)
+		local eq = {}
+		if ok2 and type(r2) == "table" then for _, v in ipairs(r2) do eq[#eq + 1] = v.Name end end
+		descBackup[char] = { emotes = ok and r or {}, equipados = eq }
+	end
+	local emo, eq = {}, {}
+	for _, item in ipairs(list) do
+		emo[item.nombre] = { item.id }
+		if #eq < 8 then eq[#eq + 1] = item.nombre end
+	end
+	return pcall(function()
+		d:SetEmotes(emo)
+		d:SetEquippedEmotes(eq)
+	end) and #eq or 0
+end
+
+local defaultEmotes = nil
+local function getDefaultEmotes()
+	if defaultEmotes then return defaultEmotes end
+	local ok, d = pcall(Players.GetHumanoidDescriptionFromUserId, Players, localPlayer.UserId)
+	if not (ok and d) then return nil end
+	local ok2, r = pcall(d.GetEmotes, d)
+	local ok3, r2 = pcall(d.GetEquippedEmotes, d)
+	if not (ok2 and ok3) then return nil end
+	local eq = {}
+	for _, v in ipairs(r2) do eq[#eq + 1] = v.Name end
+	defaultEmotes = { emotes = r, equipados = eq }
+	return defaultEmotes
+end
+
+local function restoreEmotes(char)
+	local d = getHumDesc(char)
+	if not d then return end
+	local src = getDefaultEmotes() or descBackup[char]
+	if not src then return end
+	pcall(function()
+		d:SetEmotes(src.emotes)
+		d:SetEquippedEmotes(src.equipados)
+	end)
+end
+
+local render = { modelo = nil, char = nil, conn = nil, connFisica = nil, toolGrips = {} }
+
+local function ensureLayer()
+	local cam = workspace.CurrentCamera
+	if not cam then return nil end
+	local folder = cam:FindFirstChild("AvatarVisualLayer")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "AvatarVisualLayer"
+		folder.Parent = cam
+	end
+	return folder
+end
+
+local function hideOriginal(char, on)
+	for _, d in ipairs(char:GetDescendants()) do
+		if (d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" or d:IsA("Decal")) and not d:FindFirstAncestorOfClass("Tool") then
+			if on then
+				if d:GetAttribute("AVOT") == nil then d:SetAttribute("AVOT", d.Transparency) end
+				if d.Transparency < 1 then d.Transparency = 1 end
+			else
+				local v = d:GetAttribute("AVOT")
+				if v ~= nil then d.Transparency = v; d:SetAttribute("AVOT", nil) end
+			end
+		end
+	end
+end
+
+local function teardown()
+	if render.conn then render.conn:Disconnect(); render.conn = nil end
+	if render.connFisica then render.connFisica:Disconnect(); render.connFisica = nil end
+	for motor, state in pairs(render.toolGrips) do
+		if motor.Parent then
+			pcall(function()
+				if motor:IsA("Motor6D") then motor.C0 = state.c0; motor.Transform = state.transform
+				else motor.C0 = state.c0 end
+			end)
+		end
+	end
+	table.clear(render.toolGrips)
+	if render.modelo then render.modelo:Destroy(); render.modelo = nil end
+	if render.char then hideOriginal(render.char, false); render.char = nil end
+end
+
+local function alignTools(char)
+	local modelo = render.modelo
+	if not (modelo and char and render.char == char) then return end
+	for _, motor in ipairs(char:GetDescendants()) do
+		if motor:IsA("JointInstance") and motor.Name == "RightGrip" then
+			local p0, h = motor.Part0, motor.Part1
+			local target = modelo:FindFirstChild("RightHand") or modelo:FindFirstChild("Right Arm")
+			if p0 and h and target and target:IsA("BasePart") then
+				local state = render.toolGrips[motor]
+				if not state then
+					state = {
+						transform = motor:IsA("Motor6D") and motor.Transform or nil,
+						c0 = motor.C0,
+						offset = p0.CFrame:ToObjectSpace(h.CFrame),
+					}
+					render.toolGrips[motor] = state
+				end
+				pcall(function()
+					local th = target.CFrame * state.offset
+					local tc = p0.CFrame:ToObjectSpace(th) * motor.C1
+					if motor:IsA("Motor6D") then motor.C0 = tc * motor.Transform:Inverse()
+					else motor.C0 = tc end
+				end)
+			end
+		end
+	end
+end
+
+local function indexJoints(root)
+	local map = {}
+	for _, d in ipairs(root:GetDescendants()) do
+		if (d:IsA("Motor6D") or d:IsA("AnimationConstraint")) and not map[d.Name] then
+			map[d.Name] = d
+		end
+	end
+	return map
+end
+
+local function renderR15(char, modelo)
+	teardown()
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	local hrp2 = modelo:FindFirstChild("HumanoidRootPart")
+	local layer = ensureLayer()
+	if not (hrp and hrp2 and layer) then modelo:Destroy(); return false end
+	local humanoid = modelo:FindFirstChildOfClass("Humanoid")
+	local parts = {}
+	local function prep(p)
+		p.Anchored = p == hrp2
+		p.CanCollide = false; p.CanTouch = false; p.CanQuery = false; p.Massless = true
+		table.insert(parts, p)
+	end
+	for _, d in ipairs(modelo:GetDescendants()) do
+		if d:IsA("BaseScript") then d.Disabled = true
+		elseif d:IsA("BasePart") then prep(d) end
+	end
+	if humanoid then
+		humanoid.PlatformStand = true; humanoid.AutoRotate = false
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		pcall(function() humanoid.EvaluateStateMachine = false end)
+		local an = humanoid:FindFirstChildOfClass("Animator")
+		if an then an:Destroy() end
+	end
+	modelo.Name = "AvatarVisualLayer_R15"
+	modelo.PrimaryPart = hrp2
+	modelo:PivotTo(hrp.CFrame)
+	modelo.Parent = layer
+	local t = os.clock()
+	while os.clock() - t < 1.5 and not modelo:FindFirstChildWhichIsA("AnimationConstraint", true) and not modelo:FindFirstChildWhichIsA("Motor6D", true) do task.wait() end
+	local charJoints = indexJoints(char)
+	local cadena = {}
+	local function prepJoint(d)
+		if d:IsA("BallSocketConstraint") then d.Enabled = false
+		elseif d:IsA("AnimationConstraint") or d:IsA("Motor6D") then
+			pcall(function() d.IsKinematic = true end)
+			local src = charJoints[d.Name]
+			if src then table.insert(cadena, { src = src, tgt = d }) end
+		end
+	end
+	for _, d in ipairs(modelo:GetDescendants()) do prepJoint(d) end
+	modelo.DescendantAdded:Connect(function(d)
+		if d:IsA("BasePart") then prep(d) else prepJoint(d) end
+	end)
+	render.modelo = modelo; render.char = char
+	hideOriginal(char, true)
+	local function sync()
+		hrp2.CFrame = hrp.CFrame
+		for _, v in ipairs(cadena) do v.tgt.Transform = v.src.Transform end
+	end
+	render.connFisica = RunService.Stepped:Connect(function()
+		if render.modelo ~= modelo then return end
+		for _, v in ipairs(parts) do
+			if v.CanCollide then v.CanCollide = false end
+			if v.CanTouch then v.CanTouch = false end
+		end
+		sync()
+	end)
+	local acc = 0
+	render.conn = RunService.RenderStepped:Connect(function(dt)
+		if render.modelo ~= modelo then return end
+		sync(); alignTools(char)
+		acc += dt
+		if acc > 0.5 then acc = 0; hideOriginal(char, true) end
+	end)
+	return true
+end
+
+local function applyFull(char, modelo, desc, rig)
+	if not char then return 0 end
+	local backup = getCharBackup(char)
+	restoreHip(char, backup)
+	local ok = modelo and renderR15(char, modelo)
+	local count = ok and 1 or 0
+	if desc then
+		count += applyAnims(char, parseAnimations(desc)) + equipEmotes(char, listEmotes(desc))
+	end
+	return count
+end
+
+local function resetChar(char)
+	if not char then return end
+	teardown()
+	local backup = charBackup[char]
+	if not backup then return end
+	restoreHip(char, backup)
+	restoreAnims(char, backup)
+end
+
+local colConn, colTracked, colOwned = nil, {}, {}
+local function clearCollision()
+	if colConn then colConn:Disconnect(); colConn = nil end
+	for k, v in pairs(colOwned) do if k.Parent then k.CanCollide = v end end
+	table.clear(colOwned)
+	for _, c in ipairs(colTracked) do c:Disconnect() end
+	table.clear(colTracked)
+end
+local function collideTrack(d)
+	if d:IsA("BasePart") and colOwned[d] == nil then
+		colOwned[d] = d.CanCollide
+		d.CanCollide = false
+	end
+end
+local function collideChar(char)
+	for _, d in ipairs(char:GetDescendants()) do collideTrack(d) end
+	table.insert(colTracked, char.DescendantAdded:Connect(collideTrack))
+end
+local function collidePlayer(player)
+	if player == localPlayer then return end
+	if player.Character then collideChar(player.Character) end
+	table.insert(colTracked, player.CharacterAdded:Connect(collideChar))
+end
+local function setCollision(off)
+	clearCollision()
+	if off then return end
+	for _, p in ipairs(Players:GetPlayers()) do collidePlayer(p) end
+	table.insert(colTracked, Players.PlayerAdded:Connect(collidePlayer))
+	colConn = RunService.Stepped:Connect(function()
+		for k in pairs(colOwned) do
+			if not k.Parent then colOwned[k] = nil
+			elseif k.CanCollide then k.CanCollide = false end
+		end
+	end)
+end
+
+local emoteObj, emoteConn = nil, nil
+local function stopEmote()
+	if emoteObj then pcall(emoteObj.Stop, emoteObj, 0.2); emoteObj = nil end
+	if emoteConn then emoteConn:Disconnect(); emoteConn = nil end
+end
+local function findAnimObj(id)
+	for _, v in ipairs(getAsset(id) or {}) do
+		if v:IsA("Animation") then return v end
+		for _, d in ipairs(v:GetDescendants()) do
+			if d:IsA("Animation") then return d end
+		end
+	end
+	return nil
+end
+local function playEmote(item)
+	stopEmote()
+	local char = fn5()
+	local h = char and char:FindFirstChildOfClass("Humanoid")
+	local an = h and h:FindFirstChildOfClass("Animator")
+	if not an then return false end
+	local d = getHumDesc(char)
+	if d then
+		local ok, r = pcall(d.GetEmotes, d)
+		if ok and r[item.nombre] then
+			local ok2, r2 = pcall(h.PlayEmote, h, item.nombre)
+			if ok2 and r2 then return true end
+		end
+	end
+	local anim = findAnimObj(item.id)
+	if not anim then return false end
+	local ok, tr = pcall(an.LoadAnimation, an, anim)
+	if not (ok and tr) then return false end
+	tr.Priority = Enum.AnimationPriority.Action
+	tr.Looped = true
+	tr:Play(0.2)
+	emoteObj = tr
+	emoteConn = RunService.Heartbeat:Connect(function()
+		if not (h.Parent and emoteObj == tr) then stopEmote(); return end
+		local moving = h.MoveDirection.Magnitude > 0
+			or h:GetState() == Enum.HumanoidStateType.Jumping
+			or h:GetState() == Enum.HumanoidStateType.Freefall
+		if moving then stopEmote() end
+	end)
+	return true
+end
+
+fn()
+
+local function installUI()
+	local parentGui = CoreGui
+	if gethui then
+		local ok, r = pcall(gethui)
+		if ok and r then parentGui = r end
+	end
+	local old = parentGui:FindFirstChild("SlowUI")
+		or localPlayer:FindFirstChild("PlayerGui") and localPlayer.PlayerGui:FindFirstChild("SlowUI")
+	if old then old:Destroy() end
+	if getgenv().SlowUI then pcall(getgenv().SlowUI.quitar) end
+
+	task.spawn(getDefaultEmotes)
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "SlowUI"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 2147483647
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	if not pcall(function() gui.Parent = parentGui end) then
+		gui.Parent = localPlayer:WaitForChild("PlayerGui")
+	end
+
+	local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local BG_URL = "https://raw.githubusercontent.com/Styx-ui/w/refs/heads/main/Slow2.jpg"
+	local BG_NAME = "Slow2.jpg"
+
+	local function loadBg()
+		local ok = pcall(function()
+			if typeof(isfolder) == "function" and typeof(makefolder) == "function" and not isfolder("avatar-visual") then
+				makefolder("avatar-visual")
+			end
+		end)
+		if not ok then return nil end
+		local path = "avatar-visual/" .. BG_NAME
+		local exists = false
+		pcall(function() if typeof(isfile) == "function" and isfile(path) then exists = true end end)
+		if not exists then
+			local ok2, data = pcall(function() return game:HttpGet(BG_URL) end)
+			if not (ok2 and type(data) == "string" and #data > 0) then return nil end
+			pcall(function() writefile(path, data) end)
+		end
+		if typeof(getcustomasset) ~= "function" then return nil end
+		local ok3, asset = pcall(getcustomasset, path)
+		if ok3 and type(asset) == "string" and #asset > 0 then return asset end
+		return nil
+	end
+
+	local bgAsset = loadBg()
+
+	local uiScale = Instance.new("UIScale")
+	local root = Instance.new("Frame")
+	root.AnchorPoint = Vector2.new(0.5, 0.5)
+	root.Position = UDim2.fromScale(0.5, 0.5)
+	root.Size = UDim2.fromOffset(n, n2)
+	root.BackgroundColor3 = Theme.Background
+	root.BackgroundTransparency = 0.03
+	root.BorderSizePixel = 0
+	root.Active = true
+	root.Parent = gui
+	uiScale.Parent = root
+	local function updateScale()
+		local cam = workspace.CurrentCamera
+		local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+		local sa, sb = 0.95, 0.97
+		if isMobile then sa, sb = 0.82, 0.92 end
+		uiScale.Scale = math.clamp(math.min(vp.X * sb / n, vp.Y * sa / n2), 0.4, 1)
+	end
+	updateScale()
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Theme.Border; stroke.Thickness = 1.5; stroke.Transparency = 0.15
+	stroke.Parent = root
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 16)
+	corner.Parent = root
+
+	local bgImage = Instance.new("ImageLabel")
+	bgImage.Size = UDim2.fromScale(1, 1)
+	bgImage.BackgroundTransparency = 1
+	bgImage.ScaleType = Enum.ScaleType.Crop
+	bgImage.Image = bgAsset or ""
+	bgImage.ImageTransparency = bgAsset and 0.35 or 1
+	bgImage.ZIndex = 1
+	bgImage.Parent = root
+	local bgCorner = Instance.new("UICorner"); bgCorner.CornerRadius = UDim.new(0, 16); bgCorner.Parent = bgImage
+
+	local bgOverlay = newInst("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		BackgroundTransparency = bgAsset and 0.55 or 1,
+		BorderSizePixel = 0, ZIndex = 2,
+	}, root, 16)
+
+	local titlebar = newInst("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 72), ZIndex = 3 }, root)
+
+	local titleLabel = newInst("TextLabel", {
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 16), Size = UDim2.fromOffset(220, 32),
+		Font = Enum.Font.GothamBold, Text = "Slow", TextSize = 28,
+		TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
+	}, root)
+
+	local titleGrad = Instance.new("UIGradient")
+	titleGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(160,160,160)),
+		ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255,255,255)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(220,220,220)),
+		ColorSequenceKeypoint.new(0.75, Color3.fromRGB(255,255,255)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(130,130,130)),
+	})
+	titleGrad.Rotation = 90; titleGrad.Parent = titleLabel
+
+	task.spawn(function()
+		local t = 0
+		while titleLabel.Parent do
+			t = (t + task.wait(0.04) * 0.35) % 1
+			titleGrad.Offset = Vector2.new(t * 2 - 1, 0)
+		end
+	end)
+
+	newInst("TextLabel", {
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 48), Size = UDim2.fromOffset(220, 16),
+		Font = Enum.Font.Gotham, Text = "avatar visual", TextSize = 12,
+		TextColor3 = Theme.Faint, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
+	}, root)
+
+	local function topBtn(xOffset, iconName)
+		local b = newInst("TextButton", {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -xOffset, 0, 20),
+			Size = UDim2.fromOffset(34, 34),
+			BackgroundColor3 = Theme.Surface,
+			BackgroundTransparency = 0.15,
+			BorderSizePixel = 0, AutoButtonColor = false, Text = "", ZIndex = 3,
+		}, root, 8)
+		local st = Instance.new("UIStroke"); st.Color = Theme.Border; st.Thickness = 1; st.Parent = b
+		local ic = mkIcon(b, iconName, 17, Theme.TextDim)
+		b.MouseEnter:Connect(function() tween(b, { BackgroundColor3 = Theme.SurfaceHover }, 0.18) end)
+		b.MouseLeave:Connect(function() tween(b, { BackgroundColor3 = Theme.Surface }, 0.18) end)
+		return b, ic, st
+	end
+
+	local function topTextBtn(xOffset, text, size)
+		local b = newInst("TextButton", {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -xOffset, 0, 20),
+			Size = UDim2.fromOffset(size, 34),
+			BackgroundColor3 = Theme.Surface,
+			BackgroundTransparency = 0.15,
+			BorderSizePixel = 0, AutoButtonColor = false, Text = "", ZIndex = 3,
+		}, root, 8)
+		local st = Instance.new("UIStroke"); st.Color = Theme.Border; st.Thickness = 1; st.Parent = b
+		local txt = newInst("TextLabel", {
+			BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
+			Font = Enum.Font.GothamBold, Text = text, TextSize = 12,
+			TextColor3 = Theme.TextDim, ZIndex = 4,
+		}, b)
+		b.MouseEnter:Connect(function() tween(b, { BackgroundColor3 = Theme.SurfaceHover }, 0.18) end)
+		b.MouseLeave:Connect(function() tween(b, { BackgroundColor3 = Theme.Surface }, 0.18) end)
+		return b, txt, st
+	end
+
+	local closeBtn = topBtn(22, "x")
+	local minBtn = topBtn(62, "minus")
+	local langBtn, langTxt = topTextBtn(102, "ES", 38)
+
+	newInst("Frame", {
+		Position = UDim2.fromOffset(0, 72), Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = Theme.Border, BackgroundTransparency = 0.3, BorderSizePixel = 0, ZIndex = 3,
+	}, root)
+
+	local leftX = 22
+	local leftW = 268
+	local avatarSize = 220
+	local avatarLeft = leftX + math.floor((leftW - avatarSize) / 2)
+
+	local avatarBorder = newInst("Frame", {
+		Position = UDim2.fromOffset(avatarLeft - 3, 94),
+		Size = UDim2.fromOffset(avatarSize + 6, avatarSize + 6),
+		BackgroundColor3 = Theme.Border, BackgroundTransparency = 0.3, BorderSizePixel = 0, ZIndex = 13,
+	}, root, 12)
+
+	local avatarFrame = newInst("Frame", {
+		Position = UDim2.fromOffset(avatarLeft, 97),
+		Size = UDim2.fromOffset(avatarSize, avatarSize),
+		BackgroundColor3 = Color3.fromRGB(22, 22, 26), BackgroundTransparency = 0.05,
+		BorderSizePixel = 0, ZIndex = 12,
+	}, root, 10)
+
+	local avatarImage = newInst("ImageLabel", {
+		BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = "",
+		ScaleType = Enum.ScaleType.Fit, ImageTransparency = 1,
+		ImageColor3 = Color3.new(1, 1, 1),
+		ZIndex = 14,
+	}, avatarFrame)
+	local avCorner = Instance.new("UICorner"); avCorner.CornerRadius = UDim.new(0, 10); avCorner.Parent = avatarImage
+
+	local favBtn = newInst("TextButton", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -6, 0, 6),
+		Size = UDim2.fromOffset(32, 32),
+		BackgroundColor3 = Theme.Background, BackgroundTransparency = 0.15,
+		BorderSizePixel = 0, AutoButtonColor = false, Text = "", ZIndex = 15,
+	}, avatarFrame, 13)
+	local favStroke = Instance.new("UIStroke"); favStroke.Color = Theme.Border; favStroke.Thickness = 1; favStroke.Parent = favBtn
+	local favTxt = newInst("TextLabel", {
+		BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
+		Font = Enum.Font.GothamBold, Text = "☆", TextSize = 22,
+		TextColor3 = Theme.Faint, ZIndex = 16,
+	}, favBtn)
+	favBtn.MouseEnter:Connect(function() tween(favBtn, { BackgroundTransparency = 0 }, 0.15) end)
+	favBtn.MouseLeave:Connect(function() tween(favBtn, { BackgroundTransparency = 0.15 }, 0.15) end)
+
+	local nameLabel = newInst("TextLabel", {
+		Position = UDim2.fromOffset(leftX, 326), Size = UDim2.fromOffset(leftW, 24),
+		BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = T("pick"),
+		TextSize = 17, TextColor3 = Theme.Text,
+		TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3,
+	}, root)
+
+	local userLabel = newInst("TextLabel", {
+		Position = UDim2.fromOffset(leftX, 350), Size = UDim2.fromOffset(leftW, 18),
+		BackgroundTransparency = 1, Font = Enum.Font.Gotham, Text = "",
+		TextSize = 12, TextColor3 = Theme.Faint,
+		TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3,
+	}, root)
+
+	local statusLabel = newInst("TextLabel", {
+		Position = UDim2.fromOffset(leftX, 372), Size = UDim2.fromOffset(leftW, 16),
+		BackgroundTransparency = 1, Font = Enum.Font.Gotham, Text = "",
+		TextSize = 11, TextColor3 = Theme.Faint,
+		TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3,
+	}, root)
+
+	local function actionBtn(x, y, w, h, label, iconName, bgColor, fgColor)
+		local b = newInst("TextButton", {
+			Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h),
+			BackgroundColor3 = bgColor, BorderSizePixel = 0,
+			AutoButtonColor = false, Text = "", ZIndex = 7,
+		}, root, 7)
+		local ic = nil
+		if iconName then
+			ic = mkIcon(b, iconName, 14, fgColor, UDim2.new(0, 16, 0.5, 0))
+		end
+		local lbl = newInst("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(iconName and 30 or 0, 0),
+			Size = UDim2.new(1, iconName and -34 or 0, 1, 0),
+			Font = Enum.Font.GothamBold, Text = label, TextSize = 13,
+			TextColor3 = fgColor, TextXAlignment = iconName and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center,
+			TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7,
+		}, b)
+		local orig = bgColor
+		b.MouseEnter:Connect(function() tween(b, { BackgroundColor3 = Color3.new(math.min(orig.R+0.06,1), math.min(orig.G+0.06,1), math.min(orig.B+0.06,1)) }, 0.15) end)
+		b.MouseLeave:Connect(function() tween(b, { BackgroundColor3 = orig }, 0.15) end)
+		return b, lbl, ic, orig
+	end
+
+	local actionW = math.floor((leftW - 8) / 2)
+	local actionX2 = leftX + actionW + 8
+
+	local copyBtn, copyLbl, _, copyOrig = actionBtn(leftX, 398, actionW, 36, T("copy"), "shirt", Theme.Surface, Theme.Text)
+	local removeBtn, removeLbl = actionBtn(actionX2, 398, actionW, 36, T("remove"), "rotate", Theme.BackgroundAlt, Theme.TextDim)
+
+	local crossBtn, crossLbl, crossIcon = actionBtn(leftX, 442, leftW, 32, T("cross_off"), "user-x", Theme.BackgroundAlt, Theme.Faint)
+	crossLbl.TextSize = 12
+
+	local emoteHeading = newInst("TextLabel", {
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(leftX, 482), Size = UDim2.fromOffset(leftW, 18),
+		Font = Enum.Font.GothamBold, Text = T("emotes"), TextSize = 11,
+		TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
+	}, root)
+
+	local emoteScroll = newInst("ScrollingFrame", {
+		Position = UDim2.fromOffset(leftX, 502), Size = UDim2.fromOffset(leftW, n2 - 516),
+		BackgroundTransparency = 1, BorderSizePixel = 0,
+		ScrollBarThickness = 2, ScrollBarImageColor3 = Theme.Faint,
+		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 3,
+	}, root)
+	newInst("UIGridLayout", {
+		CellSize = UDim2.fromOffset(82, 30), CellPadding = UDim2.fromOffset(4, 4),
+		SortOrder = Enum.SortOrder.LayoutOrder, FillDirectionMaxCells = 3,
+	}, emoteScroll)
+
+	newInst("Frame", {
+		Position = UDim2.fromOffset(308, 72), Size = UDim2.new(0, 1, 1, -72),
+		BackgroundColor3 = Theme.Border, BackgroundTransparency = 0.3, BorderSizePixel = 0, ZIndex = 3,
+	}, root)
+
+	local rightX = 332
+	local rightW = n - rightX - 24
+
+	local searchFrame = newInst("Frame", {
+		Position = UDim2.fromOffset(rightX, 92), Size = UDim2.fromOffset(rightW, 40),
+		BackgroundColor3 = Theme.BackgroundAlt, BackgroundTransparency = 0.1,
+		BorderSizePixel = 0, ZIndex = 7,
+	}, root, 8)
+	local searchStroke = Instance.new("UIStroke"); searchStroke.Color = Theme.Border; searchStroke.Thickness = 1; searchStroke.Parent = searchFrame
+
+	mkIcon(searchFrame, "search", 16, Theme.Faint, UDim2.new(0, 18, 0.5, 0))
+
+	local searchBox = newInst("TextBox", {
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -80, 1, 0),
+		Font = Enum.Font.Gotham, PlaceholderText = T("search_ph"),
+		PlaceholderColor3 = Theme.Faint, Text = "", TextSize = 13,
+		TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
+		ClearTextOnFocus = false, ZIndex = 7,
+	}, searchFrame)
+
+	local searchGoBtn = newInst("TextButton", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -6, 0.5, 0),
+		Size = UDim2.fromOffset(30, 30),
+		BackgroundColor3 = Theme.Surface, BorderSizePixel = 0,
+		AutoButtonColor = false, Text = "", ZIndex = 8,
+	}, searchFrame, 6)
+	mkIcon(searchGoBtn, "search", 15, Theme.Text)
+
+	local tabsFrame = newInst("Frame", {
+		Position = UDim2.fromOffset(rightX, 144), Size = UDim2.fromOffset(rightW, 34),
+		BackgroundColor3 = Theme.BackgroundAlt, BackgroundTransparency = 0.1,
+		BorderSizePixel = 0, ZIndex = 7,
+	}, root, 8)
+	local tabsStroke = Instance.new("UIStroke"); tabsStroke.Color = Theme.Border; tabsStroke.Thickness = 1; tabsStroke.Parent = tabsFrame
+
+	local tabPlayers = newInst("TextButton", {
+		Size = UDim2.fromScale(0.5, 1), BackgroundColor3 = Theme.Surface,
+		BorderSizePixel = 0, AutoButtonColor = false,
+		Font = Enum.Font.GothamBold, Text = T("tab_players"), TextSize = 12,
+		TextColor3 = Theme.Text, ZIndex = 8,
+	}, tabsFrame, 6)
+
+	local tabFavs = newInst("TextButton", {
+		Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.5, 1),
+		BackgroundColor3 = Theme.BackgroundAlt,
+		BorderSizePixel = 0, AutoButtonColor = false,
+		Font = Enum.Font.GothamBold, Text = T("tab_favs"), TextSize = 12,
+		TextColor3 = Theme.TextDim, ZIndex = 8,
+	}, tabsFrame, 6)
+
+	local currentTab = "players"
+
+	local listHeading = newInst("TextLabel", {
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(rightX, 186), Size = UDim2.fromOffset(rightW, 22),
+		Font = Enum.Font.GothamBold, Text = T("players") .. " · 0", TextSize = 13,
+		TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
+	}, root)
+
+	local listScroll = newInst("ScrollingFrame", {
+		Position = UDim2.fromOffset(rightX - 6, 214), Size = UDim2.fromOffset(rightW + 12, n2 - 230),
+		BackgroundTransparency = 1, BorderSizePixel = 0,
+		ScrollBarThickness = 3, ScrollBarImageColor3 = Theme.Faint,
+		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 3,
+	}, root)
+	newInst("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, listScroll)
+
+	local function updateCross()
+		local noCol = not tbl3.colision
+		crossLbl.Text = noCol and T("cross_on") or T("cross_off")
+		if crossIcon then
+			crossIcon.Image = noCol and Icons["user-check"] or Icons["user-x"]
+			crossIcon.ImageColor3 = noCol and Theme.Accent or Theme.Faint
+		end
+		tween(crossBtn, { BackgroundColor3 = noCol and Theme.Surface or Theme.BackgroundAlt }, 0.2)
+		crossLbl.TextColor3 = noCol and Theme.Accent or Theme.Faint
+	end
+
+	local minimized = false
+	local openBtn = newInst("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(150, 46),
+		BackgroundColor3 = Theme.BackgroundAlt, BackgroundTransparency = 0.05,
+		BorderSizePixel = 0, Visible = false, Position = UDim2.fromOffset(100, 110),
+		ClipsDescendants = true, ZIndex = 50,
+	}, gui, 12)
+	local openStroke = Instance.new("UIStroke"); openStroke.Color = Theme.Accent; openStroke.Thickness = 1.5; openStroke.Transparency = 0.3; openStroke.Parent = openBtn
+
+	local openBg = Instance.new("ImageLabel")
+	openBg.Size = UDim2.fromScale(1, 1)
+	openBg.BackgroundTransparency = 1
+	openBg.ScaleType = Enum.ScaleType.Crop
+	openBg.Image = bgAsset or ""
+	openBg.ImageTransparency = bgAsset and 0.5 or 1
+	openBg.ZIndex = 50
+	openBg.Parent = openBtn
+	local openBgCorner = Instance.new("UICorner"); openBgCorner.CornerRadius = UDim.new(0, 12); openBgCorner.Parent = openBg
+
+	local openOverlay = newInst("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		BackgroundTransparency = bgAsset and 0.55 or 0.85,
+		BorderSizePixel = 0, ZIndex = 51,
+	}, openBtn, 12)
+
+	local openDot = newInst("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -8, 0, 8),
+		Size = UDim2.fromOffset(9, 9),
+		BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, ZIndex = 53,
+	}, openBtn, 5)
+
+	local openIcon = Instance.new("ImageLabel")
+	openIcon.BackgroundTransparency = 1
+	openIcon.AnchorPoint = Vector2.new(0, 0.5)
+	openIcon.Position = UDim2.new(0, 10, 0.5, 0)
+	openIcon.Size = UDim2.fromOffset(24, 24)
+	openIcon.Image = "rbxassetid://73317711159234"
+	openIcon.ImageColor3 = Theme.Text
+	openIcon.ScaleType = Enum.ScaleType.Fit
+	openIcon.ZIndex = 53
+	openIcon.Parent = openBtn
+
+	local openLabel = newInst("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(42, 0),
+		Size = UDim2.new(1, -48, 1, 0),
+		Font = Enum.Font.GothamBold, Text = "Open slow", TextSize = 13,
+		TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 53,
+	}, openBtn)
+
+	local openClick = newInst("TextButton", {
+		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+		AutoButtonColor = false, Text = "", ZIndex = 54,
+	}, openBtn)
+
+	local pulseOn = true
+	task.spawn(function()
+		while pulseOn do
+			tween(openDot, { BackgroundTransparency = 0.7, Size = UDim2.fromOffset(11, 11) }, 1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+			task.wait(1)
+			tween(openDot, { BackgroundTransparency = 0, Size = UDim2.fromOffset(9, 9) }, 1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+			task.wait(1)
+		end
+	end)
+
+	local function setMinimized(vis)
+		minimized = vis
+		if vis then
+			openBtn.Visible = true
+			root.Visible = false
+		else
+			root.Visible = true
+			openBtn.Visible = false
+		end
+	end
+
+	minBtn.Activated:Connect(function() setMinimized(true) end)
+
+	local dragS = nil
+	openClick.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			dragS = { desde = i.Position, origen = openBtn.Position, movio = false }
+		end
+	end)
+	openClick.InputEnded:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			local s = dragS; dragS = nil
+			if s and not s.movio then setMinimized(false) end
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(i)
+		local s = dragS
+		if not s then return end
+		if i.UserInputType ~= Enum.UserInputType.MouseMovement and i.UserInputType ~= Enum.UserInputType.Touch then return end
+		local d = i.Position - s.desde
+		if d.Magnitude > 6 then s.movio = true end
+		if s.movio then
+			openBtn.Position = UDim2.new(s.origen.X.Scale, s.origen.X.Offset + d.X, s.origen.Y.Scale, s.origen.Y.Offset + d.Y)
+		end
+	end)
+
+	local modalBack = newInst("Frame", {
+		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		BackgroundTransparency = 0.5, BorderSizePixel = 0, Visible = false, ZIndex = 20,
+	}, root, 14)
+	newInst("TextButton", { Text = "", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, AutoButtonColor = false, ZIndex = 20 }, modalBack)
+
+	local modal = newInst("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(360, 170),
+		BackgroundColor3 = Theme.BackgroundAlt, BorderSizePixel = 0, ZIndex = 21,
+	}, modalBack, 12)
+	local modStroke = Instance.new("UIStroke"); modStroke.Color = Theme.Border; modStroke.Thickness = 1; modStroke.Parent = modal
+
+	local modalTitle = newInst("TextLabel", {
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(20, 20), Size = UDim2.new(1, -40, 0, 24),
+		Font = Enum.Font.GothamBold, Text = T("close_title"), TextSize = 17,
+		TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22,
+	}, modal)
+	local modalDesc = newInst("TextLabel", {
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(20, 50), Size = UDim2.new(1, -40, 0, 60),
+		Font = Enum.Font.Gotham, Text = T("close_desc"), TextSize = 12,
+		TextColor3 = Theme.Faint, TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = true, ZIndex = 22,
+	}, modal)
+
+	local modalClose = newInst("TextButton", {
+		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -18),
+		Size = UDim2.fromOffset(100, 32), BackgroundColor3 = Color3.fromRGB(80, 28, 28),
+		BorderSizePixel = 0, AutoButtonColor = false, Font = Enum.Font.GothamBold,
+		Text = T("close_yes"), TextSize = 12, TextColor3 = Theme.Text, ZIndex = 22,
+	}, modal, 6)
+	local modalCancel = newInst("TextButton", {
+		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -126, 1, -18),
+		Size = UDim2.fromOffset(100, 32), BackgroundColor3 = Theme.Surface,
+		BorderSizePixel = 0, AutoButtonColor = false, Font = Enum.Font.GothamBold,
+		Text = T("close_no"), TextSize = 12, TextColor3 = Theme.TextDim, ZIndex = 22,
+	}, modal, 6)
+	modalCancel.Activated:Connect(function()
+		modalBack.Visible = false
+	end)
+
+	local function isFav(uid)
+		for i, f in ipairs(tbl3.favoritos) do if f.userId == uid then return i end end
+		return nil
+	end
+
+	local function refreshFavBtn()
+		local idx = tbl3.userId and isFav(tbl3.userId)
+		if idx then
+			favTxt.Text = "★"
+			favTxt.TextColor3 = Color3.fromRGB(220, 180, 60)
+		else
+			favTxt.Text = "☆"
+			favTxt.TextColor3 = Theme.TextDim
+		end
+	end
+
+	local function setAvatar(uid)
+		avatarImage.ImageColor3 = Color3.new(1, 1, 1)
+		avatarImage.Image = uid and string.format("rbxthumb://type=Avatar&id=%d&w=420&h=420", uid) or ""
+		if uid then
+			avatarImage.ImageTransparency = 0
+		else
+			avatarImage.ImageTransparency = 1
+		end
+	end
+
+	local function refreshEmoteList()
+		for _, c in ipairs(emoteScroll:GetChildren()) do
+			if not c:IsA("UIGridLayout") then c:Destroy() end
+		end
+		if not tbl3.userId then return end
+		local desc = fetchDesc(tbl3.userId)
+		if not desc then return end
+		task.spawn(function()
+			local list = listEmotes(desc)
+			if not tbl3.userId then return end
+			for i, emote in ipairs(list) do
+				local b = newInst("TextButton", {
+					BackgroundColor3 = Theme.BackgroundAlt, BackgroundTransparency = 0.15,
+					BorderSizePixel = 0, AutoButtonColor = false,
+					Font = Enum.Font.Gotham, Text = emote.nombre, TextSize = 10,
+					TextColor3 = Theme.TextDim, TextTruncate = Enum.TextTruncate.AtEnd,
+					LayoutOrder = i,
+				}, emoteScroll, 6)
+				b.MouseEnter:Connect(function() tween(b, { BackgroundColor3 = Theme.SurfaceHover }, 0.12) end)
+				b.MouseLeave:Connect(function() tween(b, { BackgroundColor3 = Theme.BackgroundAlt }, 0.12) end)
+				b.Activated:Connect(function() playEmote(emote) end)
+			end
+		end)
+	end
+
+	local function updateSelection()
+		refreshFavBtn()
+		if not tbl3.userId then
+			nameLabel.Text = T("pick"); nameLabel.TextColor3 = Theme.Faint
+			userLabel.Text = ""; statusLabel.Text = ""
+			avatarImage.Image = ""
+			avatarImage.ImageTransparency = 1
+			refreshEmoteList()
+			return
+		end
+		nameLabel.Text = tbl3.nombre or "..."
+		nameLabel.TextColor3 = Theme.Text
+		userLabel.Text = tbl3.usuario and ("@" .. tbl3.usuario) or ""
+		setAvatar(tbl3.userId)
+		task.spawn(function()
+			local d = fetchDesc(tbl3.userId)
+			if d and tbl3.userId then
+				task.spawn(preloadAssets, d)
+			end
+		end)
+		refreshEmoteList()
+	end
+
+	local function listItem(title, subtitleText, order2, cb, selected)
+		local b = newInst("TextButton", {
+			Size = UDim2.new(1, -8, 0, subtitleText and 40 or 34),
+			BackgroundColor3 = selected and Theme.Surface or Theme.BackgroundAlt,
+			BackgroundTransparency = 0.15, BorderSizePixel = 0, AutoButtonColor = false,
+			Text = "", LayoutOrder = order2, ZIndex = 3,
+		}, listScroll, 6)
+		if selected then
+			local ss = Instance.new("UIStroke"); ss.Color = Theme.Accent; ss.Thickness = 1.5; ss.Parent = b
+		end
+		local bgOrig = selected and Theme.Surface or Theme.BackgroundAlt
+		b.MouseEnter:Connect(function() if not selected then tween(b, { BackgroundColor3 = Theme.SurfaceHover }, 0.12) end end)
+		b.MouseLeave:Connect(function() if not selected then tween(b, { BackgroundColor3 = bgOrig }, 0.12) end end)
+		newInst("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(14, subtitleText and 3 or 0),
+			Size = UDim2.new(1, -28, 0, subtitleText and 20 or 34),
+			Font = Enum.Font.Gotham, Text = title, TextSize = 13,
+			TextColor3 = selected and Theme.Text or Theme.TextDim,
+			TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3,
+		}, b)
+		if subtitleText then
+			newInst("TextLabel", {
+				BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 22),
+				Size = UDim2.new(1, -28, 0, 16),
+				Font = Enum.Font.Gotham, Text = subtitleText, TextSize = 10,
+				TextColor3 = Theme.Faint, TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3,
+			}, b)
+		end
+		b.Activated:Connect(cb)
+		return b
+	end
+
+	local function refreshList()
+		for _, c in ipairs(listScroll:GetChildren()) do
+			if not c:IsA("UIListLayout") then c:Destroy() end
+		end
+		local order = 1
+		if currentTab == "players" then
+			local players = Players:GetPlayers()
+			table.sort(players, function(a, b) return a.DisplayName:lower() < b.DisplayName:lower() end)
+			listHeading.Text = T("players") .. " · " .. #players
+			for _, p in ipairs(players) do
+				local uid = p.UserId
+				local sub = "@" .. p.Name .. (p == localPlayer and " · " .. T("tab_players") or "")
+				listItem(p.DisplayName, sub, order, function() selectUser(uid) end, tbl3.userId == uid)
+				order += 1
+			end
+		else
+			listHeading.Text = T("favs") .. " · " .. #tbl3.favoritos
+			if #tbl3.favoritos == 0 then
+				newInst("TextLabel", {
+					Size = UDim2.new(1, -8, 0, 60), BackgroundTransparency = 1,
+					Font = Enum.Font.Gotham, Text = T("empty_favs"), TextSize = 12,
+					TextColor3 = Theme.Faint, LayoutOrder = order,
+				}, listScroll)
+				return
+			end
+			for _, f in ipairs(tbl3.favoritos) do
+				local uid = f.userId
+				listItem(f.nombre, f.usuario and ("@" .. f.usuario) or tostring(uid), order, function() selectUser(uid) end, tbl3.userId == uid)
+				order += 1
+			end
+		end
+	end
+
+	function selectUser(uid)
+		uid = tonumber(uid)
+		local c = cacheU[uid]
+		tbl3.userId = uid
+		tbl3.nombre = c and c.nombre or nil
+		tbl3.usuario = c and c.usuario or nil
+		for _, f in ipairs(tbl3.favoritos) do
+			if f.userId == uid and not c then
+				tbl3.nombre = f.nombre; tbl3.usuario = f.usuario
+			end
+		end
+		updateSelection(); fn2(); refreshList()
+		task.spawn(function()
+			local dn, un = fetchUser(uid)
+			if not un then return end
+			local changed = false
+			for _, f in ipairs(tbl3.favoritos) do
+				if f.userId == uid and (f.nombre ~= dn or f.usuario ~= un) then
+					f.nombre = dn; f.usuario = un; changed = true
+				end
+			end
+			if tbl3.userId == uid and (tbl3.nombre ~= dn or tbl3.usuario ~= un) then
+				tbl3.nombre = dn; tbl3.usuario = un; changed = true
+			end
+			if changed and tbl3.userId == uid then updateSelection(); fn2(); refreshList() end
+		end)
+	end
+
+	local applying = false
+	local function animStatus(text)
+		statusLabel.Text = text
+	end
+
+	local function applyAvatar()
+		if applying or not tbl3.userId then return end
+		applying = true
+		animStatus(T("status_loading"))
+		task.spawn(function()
+			local uid = tbl3.userId
+			local char = fn5()
+			if not char then animStatus(T("pick")); applying = false; return end
+			local desc = fetchDesc(uid)
+			local modelo = fn6(uid, desc, "R15")
+			if desc then preloadAssets(desc) end
+			if not modelo then animStatus("error"); applying = false; return end
+			if fn5() ~= char then modelo:Destroy(); applying = false; return end
+			stopEmote()
+			local count = applyFull(char, modelo, desc, "R15")
+			tbl3.aplicado = uid
+			fn2()
+			statusLabel.Text = string.format("%s · R15 · %d", T("status_ok"), count)
+			applying = false
+		end)
+	end
+
+	local function removeAvatar()
+		tbl3.aplicado = nil
+		fn2(); stopEmote(); teardown()
+		local char = fn5()
+		if char then resetChar(char); restoreEmotes(char) end
+		animStatus(T("status_idle"))
+	end
+
+	copyBtn.Activated:Connect(applyAvatar)
+	removeBtn.Activated:Connect(removeAvatar)
+
+	crossBtn.Activated:Connect(function()
+		tbl3.colision = not tbl3.colision
+		fn2(); updateCross(); setCollision(tbl3.colision)
+	end)
+
+	favBtn.Activated:Connect(function()
+		if not tbl3.userId then return end
+		local idx = isFav(tbl3.userId)
+		if idx then
+			table.remove(tbl3.favoritos, idx)
+		else
+			table.insert(tbl3.favoritos, { userId = tbl3.userId, nombre = tbl3.nombre or tostring(tbl3.userId), usuario = tbl3.usuario })
+		end
+		fn2(); refreshFavBtn(); refreshList()
+	end)
+
+	tabPlayers.Activated:Connect(function()
+		if currentTab == "players" then return end
+		currentTab = "players"
+		tween(tabPlayers, { BackgroundColor3 = Theme.Surface, TextColor3 = Theme.Text }, 0.15)
+		tween(tabFavs, { BackgroundColor3 = Theme.BackgroundAlt, TextColor3 = Theme.TextDim }, 0.15)
+		refreshList()
+	end)
+
+	tabFavs.Activated:Connect(function()
+		if currentTab == "favs" then return end
+		currentTab = "favs"
+		tween(tabFavs, { BackgroundColor3 = Theme.Surface, TextColor3 = Theme.Text }, 0.15)
+		tween(tabPlayers, { BackgroundColor3 = Theme.BackgroundAlt, TextColor3 = Theme.TextDim }, 0.15)
+		refreshList()
+	end)
+
+	local function doSearch()
+		local q = searchBox.Text:gsub("^%s+", ""):gsub("%s+$", "")
+		if q == "" then return end
+		local num = tonumber(q)
+		if num then selectUser(num); return end
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p.Name:lower() == q:lower() or p.DisplayName:lower() == q:lower() then selectUser(p.UserId); return end
+		end
+		animStatus("...")
+		task.spawn(function()
+			local ok, r = pcall(Players.GetUserIdFromNameAsync, Players, q)
+			if ok and r then selectUser(r) else animStatus("—") end
+		end)
+	end
+
+	searchGoBtn.Activated:Connect(doSearch)
+	searchBox.FocusLost:Connect(function(enter) if enter then doSearch() end end)
+
+	local conns = {}
+	table.insert(conns, Players.PlayerAdded:Connect(function() refreshList() end))
+	table.insert(conns, Players.PlayerRemoving:Connect(function() task.defer(refreshList) end))
+	table.insert(conns, localPlayer.CharacterAdded:Connect(function(char)
+		stopEmote(); teardown()
+		if not tbl3.aplicado then return end
+		task.spawn(function()
+			char:WaitForChild("Humanoid", 10)
+			char:WaitForChild("Animate", 10)
+			task.wait(0.6)
+			if tbl3.aplicado and fn5() == char then
+				local desc = fetchDesc(tbl3.aplicado)
+				local modelo = fn6(tbl3.aplicado, desc, "R15")
+				if modelo then
+					stopEmote()
+					applyFull(char, modelo, desc, "R15")
+				end
+			end
+		end)
+	end))
+
+	local dragging = false
+	local dragStart, dragPos = nil, nil
+	titlebar.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			dragging = true; dragStart = i.Position; dragPos = root.Position
+		end
+	end)
+	titlebar.InputEnded:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+	table.insert(conns, UserInputService.InputChanged:Connect(function(i)
+		if not (dragging and dragStart and dragPos) then return end
+		if i.UserInputType ~= Enum.UserInputType.MouseMovement and i.UserInputType ~= Enum.UserInputType.Touch then return end
+		local d = i.Position - dragStart
+		root.Position = UDim2.new(dragPos.X.Scale, dragPos.X.Offset + d.X, dragPos.Y.Scale, dragPos.Y.Offset + d.Y)
+	end))
+
+	local cam = workspace.CurrentCamera
+	if cam then table.insert(conns, cam:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)) end
+
+	closeBtn.Activated:Connect(function()
+		if minimized then setMinimized(false) end
+		modalBack.Visible = true
+	end)
+
+	langBtn.Activated:Connect(function()
+		lang = (lang == "es") and "en" or "es"
+		tbl3.lang = lang; fn2()
+		langTxt.Text = lang == "es" and "ES" or "EN"
+		tabPlayers.Text = T("tab_players")
+		tabFavs.Text = T("tab_favs")
+		searchBox.PlaceholderText = T("search_ph")
+		emoteHeading.Text = T("emotes")
+		copyLbl.Text = T("copy")
+		removeLbl.Text = T("remove")
+		modalTitle.Text = T("close_title")
+		modalDesc.Text = T("close_desc")
+		modalClose.Text = T("close_yes")
+		modalCancel.Text = T("close_no")
+		nameLabel.Text = tbl3.userId and (tbl3.nombre or "...") or T("pick")
+		updateCross()
+		refreshList()
+	end)
+
+	modalClose.Activated:Connect(function()
+		modalBack.Visible = false
+		removeAvatar()
+		setCollision(true)
+		for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+		pulseOn = false
+		getgenv().SlowUI = nil
+		gui:Destroy()
+	end)
+
+	updateCross(); updateSelection(); refreshList()
+
+	if not tbl3.colision then setCollision(false) end
+
+	getgenv().SlowUI = {
+		aplicar = applyAvatar, quitar = removeAvatar, elegir = selectUser,
+		emote = playEmote, pararEmote = stopEmote,
+		lang = function(l) lang = l; tbl3.lang = l; fn2() end,
+	}
+end
+
+installUI()
