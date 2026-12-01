@@ -1,0 +1,207 @@
+local Players          = game:GetService("Players")
+local RunService       = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player  = Players.LocalPlayer
+local CoreGui = game:GetService("CoreGui")
+
+local CURSORS = {
+    Cat            = "rbxassetid://11722553511",
+    Heart          = "rbxthumb://type=Asset&w=420&h=420&id=11722368344",
+    Star           = "rbxassetid://11716559277",
+    Starv2         = "rbxassetid://11716557686",
+    PinkStar       = "rbxthumb://type=Asset&w=420&h=420&id=11719595129",
+    Osu            = "rbxassetid://8390115370",
+    ["Glowing Circle"] = "rbxassetid://10891594349",
+}
+
+local CURSOR_NAMES = {}
+for name in pairs(CURSORS) do
+    table.insert(CURSOR_NAMES, name)
+end
+table.sort(CURSOR_NAMES)
+
+local function esCuchillo(item)
+    if not item or not item:IsA("Tool") then return false end
+    if item:FindFirstChild("Slash") or item:FindFirstChild("SlashStart") then return true end
+    local n = string.lower(item.Name)
+    return string.find(n,"knife") or string.find(n,"cuchillo") or string.find(n,"dagger")
+end
+
+local function esPistola(item)
+    if not item or not item:IsA("Tool") then return false end
+    if esCuchillo(item) then return false end
+    local ignorar = {
+        "combat","fist","wallet","phone","punch","boombox","radio",
+        "knife","blade","cuchillo","dagger","kunai","sword",
+        "toy","juguete","pizza","burger","teddy","balloon",
+        "drink","food","varita","wand","palo","stick"
+    }
+    local n = string.lower(item.Name)
+    for _, w in ipairs(ignorar) do
+        if string.find(n, w) then return false end
+    end
+    return true
+end
+
+local function getParent()
+    if typeof(gethui) == "function" then
+        local ok, h = pcall(gethui)
+        if ok and h then return h end
+    end
+    return CoreGui
+end
+
+local Cursor = {
+    -- State
+    Applied   = false,
+    GunOnly   = false,
+    KnifeOnly = false,
+    Selected  = "Osu",
+    Size      = 50,
+
+    _overlay      = nil,
+    _image        = nil,
+    _renderConn   = nil,
+    _origIconEnabled = UserInputService.MouseIconEnabled,
+    _origIcon     = UserInputService.MouseIcon,
+
+    Names = CURSOR_NAMES,
+}
+
+function Cursor:_weaponOk()
+    if not (self.GunOnly or self.KnifeOnly) then return true end
+    local char = player.Character
+    local tool = char and char:FindFirstChildOfClass("Tool")
+    if not tool then return false end
+    if self.GunOnly   and esPistola(tool)  then return true end
+    if self.KnifeOnly and esCuchillo(tool) then return true end
+    return false
+end
+
+function Cursor:_hide()
+    if self._image then self._image.Visible = false end
+    pcall(function()
+        UserInputService.MouseIconEnabled = self._origIconEnabled
+        UserInputService.MouseIcon        = self._origIcon
+    end)
+end
+
+function Cursor:_ensureOverlay()
+    if self._overlay and self._overlay.Parent then return end
+
+    local sg = Instance.new("ScreenGui")
+    sg.Name              = "XitadoCursorOverlay"
+    sg.ResetOnSpawn      = false
+    sg.IgnoreGuiInset    = true
+    sg.DisplayOrder      = 2147483647
+    sg.ZIndexBehavior    = Enum.ZIndexBehavior.Sibling
+    sg.Parent            = getParent()
+    self._overlay        = sg
+
+    local img = Instance.new("ImageLabel")
+    img.Name                  = "CursorSprite"
+    img.AnchorPoint           = Vector2.new(0.5, 0.5)
+    img.BackgroundTransparency = 1
+    img.BorderSizePixel       = 0
+    img.Size                  = UDim2.fromOffset(self.Size, self.Size)
+    img.Image                 = CURSORS[self.Selected] or CURSORS.Osu
+    img.ScaleType             = Enum.ScaleType.Fit
+    img.ZIndex                = 100
+    img.Visible               = false
+    img.Parent                = sg
+    self._image               = img
+end
+
+function Cursor:_ensureRender()
+    if self._renderConn then return end
+
+    self._renderConn = RunService.RenderStepped:Connect(function()
+        if not self.Applied then
+            self:_hide()
+            return
+        end
+
+        if not self:_weaponOk() then
+            self:_hide()
+            return
+        end
+
+        self:_ensureOverlay()
+
+        local cam = workspace.CurrentCamera
+        local vp  = cam and cam.ViewportSize or Vector2.new(0, 0)
+        local pos
+
+        if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+            
+            pos = Vector2.new(vp.X * 0.5, vp.Y * 0.5)
+        else
+            pos = UserInputService:GetMouseLocation()
+        end
+
+        self._image.Position = UDim2.fromOffset(pos.X, pos.Y)
+        self._image.Image    = CURSORS[self.Selected] or CURSORS.Osu
+        self._image.Size     = UDim2.fromOffset(self.Size, self.Size)
+        self._image.Visible  = true
+
+        UserInputService.MouseIconEnabled = false
+    end)
+end
+
+function Cursor:Apply()
+    self.Applied = true
+    self:_ensureOverlay()
+    self:_ensureRender()
+end
+
+function Cursor:Remove()
+    self.Applied = false
+    self:_hide()
+
+    if self._renderConn then
+        self._renderConn:Disconnect()
+        self._renderConn = nil
+    end
+
+    if self._overlay then
+        pcall(function() self._overlay:Destroy() end)
+        self._overlay = nil
+        self._image   = nil
+    end
+end
+
+function Cursor:SetSelected(name)
+    if CURSORS[name] then
+        self.Selected = name
+    end
+end
+
+function Cursor:SetSize(px)
+    self.Size = math.max(8, px)
+end
+
+function Cursor:SetGunOnly(v)
+    self.GunOnly = v == true
+end
+
+function Cursor:SetKnifeOnly(v)
+    self.KnifeOnly = v == true
+end
+
+function Cursor:Toggle()
+    if self.Applied then self:Remove() else self:Apply() end
+end
+
+player.CharacterAdded:Connect(function()
+    if Cursor.Applied then
+        task.wait(0.2)
+        Cursor:_ensureOverlay()
+    end
+end)
+
+if getgenv then
+    getgenv().XitadoCursor = Cursor
+end
+
+return Cursor
