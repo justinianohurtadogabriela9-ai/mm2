@@ -6,13 +6,31 @@ local player  = Players.LocalPlayer
 local CoreGui = game:GetService("CoreGui")
 
 local CURSORS = {
-    Cat            = "rbxassetid://11722553511",
-    Heart          = "rbxthumb://type=Asset&w=420&h=420&id=11722368344",
-    Star           = "rbxassetid://11716559277",
-    Starv2         = "rbxassetid://11716557686",
-    PinkStar       = "rbxthumb://type=Asset&w=420&h=420&id=11719595129",
-    Osu            = "rbxassetid://8390115370",
+    Cat                = "rbxassetid://11722553511",
+    Heart              = "rbxthumb://type=Asset&w=420&h=420&id=11722368344",
+    Star               = "rbxassetid://11716559277",
+    Starv2             = "rbxassetid://11716557686",
+    PinkStar           = "rbxthumb://type=Asset&w=420&h=420&id=11719595129",
+    Osu                = "rbxassetid://8390115370",
     ["Glowing Circle"] = "rbxassetid://10891594349",
+
+    -- Nuevos agregados
+    ["1"]              = "rbxassetid://4727564972",
+    ["2"]              = "rbxassetid://9925913476",
+    ["3"]              = "rbxassetid://10104198910",
+    ["4"]              = "rbxassetid://7936532239",
+    ["5"]              = "rbxassetid://11716560177",
+    ["6"]              = "rbxassetid://5976163133",
+    ["7"]              = "rbxassetid://11722553511",
+    ["8"]              = "rbxassetid://7624254443",
+    ["9"]              = "rbxassetid://5435450425",
+    ["10"]             = "rbxassetid://126720115492006",
+    ["11"]             = "rbxassetid://11722865980",
+    ["12"]             = "rbxassetid://12235362175",
+    ["13"]             = "rbxassetid://7993333888",
+    ["14"]             = "rbxassetid://135676105163509",
+    ["15"]             = "rbxassetid://3040472470",
+    ["16"]             = "rbxassetid://4860165748",
 }
 
 local CURSOR_NAMES = {}
@@ -60,11 +78,11 @@ local Cursor = {
     Selected  = "Osu",
     Size      = 50,
 
-    _overlay      = nil,
-    _image        = nil,
-    _renderConn   = nil,
+    _overlay         = nil,
+    _image           = nil,
+    _renderConn      = nil,
     _origIconEnabled = UserInputService.MouseIconEnabled,
-    _origIcon     = UserInputService.MouseIcon,
+    _origIcon        = UserInputService.MouseIcon,
 
     Names = CURSOR_NAMES,
 }
@@ -100,17 +118,17 @@ function Cursor:_ensureOverlay()
     self._overlay        = sg
 
     local img = Instance.new("ImageLabel")
-    img.Name                  = "CursorSprite"
-    img.AnchorPoint           = Vector2.new(0.5, 0.5)
+    img.Name                   = "CursorSprite"
+    img.AnchorPoint            = Vector2.new(0.5, 0.5)
     img.BackgroundTransparency = 1
-    img.BorderSizePixel       = 0
-    img.Size                  = UDim2.fromOffset(self.Size, self.Size)
-    img.Image                 = CURSORS[self.Selected] or CURSORS.Osu
-    img.ScaleType             = Enum.ScaleType.Fit
-    img.ZIndex                = 100
-    img.Visible               = false
-    img.Parent                = sg
-    self._image               = img
+    img.BorderSizePixel        = 0
+    img.Size                   = UDim2.fromOffset(self.Size, self.Size)
+    img.Image                  = CURSORS[self.Selected] or CURSORS.Osu
+    img.ScaleType              = Enum.ScaleType.Fit
+    img.ZIndex                 = 100
+    img.Visible                = false
+    img.Parent                 = sg
+    self._image                = img
 end
 
 function Cursor:_ensureRender()
@@ -134,7 +152,6 @@ function Cursor:_ensureRender()
         local pos
 
         if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
-            
             pos = Vector2.new(vp.X * 0.5, vp.Y * 0.5)
         else
             pos = UserInputService:GetMouseLocation()
